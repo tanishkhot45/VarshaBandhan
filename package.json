@@ -34,6 +34,7 @@
     "express": "^4.21.2",
     "firebase": "^11.0.2",
     "framer-motion": "^11.11.17",
+    "geolib": "^3.3.4",
     "html2canvas": "^1.4.1",
     "jspdf": "^2.5.2",
     "lucide-react": "^0.460.0",

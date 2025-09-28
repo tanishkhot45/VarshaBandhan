@@ -31,7 +31,7 @@ const Header: React.FC = () => {
       <nav className={`nav ${navActive ? 'active' : ''}`}>
         {/* Left Section - Logo */}
         <div className="logo">
-          <Link to={user ? "/home" : "/"}>UrjaShakti</Link>
+          <Link to={user ? "/home" : "/"}>VarshaBandhan</Link>
         </div>
 
         {/* Center Section - Navigation Links */}

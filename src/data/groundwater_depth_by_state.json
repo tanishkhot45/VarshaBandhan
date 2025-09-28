@@ -1,0 +1,118 @@
+{
+  "Andhra Pradesh": {
+    "post_monsoon_avg": 7.5,
+    "pre_monsoon_avg": 10.0
+  },
+  "Arunachal Pradesh": {
+    "post_monsoon_avg": 0.9,
+    "pre_monsoon_avg": 1.7
+  },
+  "Assam": {
+    "post_monsoon_avg": 2.0,
+    "pre_monsoon_avg": 4.5
+  },
+  "Bihar": {
+    "post_monsoon_avg": 3.0,
+    "pre_monsoon_avg": 5.5
+  },
+  "Chhattisgarh": {
+    "post_monsoon_avg": 2.8,
+    "pre_monsoon_avg": 4.9
+  },
+  "Delhi": {
+    "post_monsoon_avg": 20.0,
+    "pre_monsoon_avg": 25.0
+  },
+  "Gujarat": {
+    "post_monsoon_avg": 10.0,
+    "pre_monsoon_avg": 15.0
+  },
+  "Haryana": {
+    "post_monsoon_avg": 18.0,
+    "pre_monsoon_avg": 22.0
+  },
+  "Himachal Pradesh": {
+    "post_monsoon_avg": 3.5,
+    "pre_monsoon_avg": 5.0
+  },
+  "Jammu & Kashmir": {
+    "post_monsoon_avg": 3.1,
+    "pre_monsoon_avg": 5.8
+  },
+  "Jharkhand": {
+    "post_monsoon_avg": 2.9,
+    "pre_monsoon_avg": 4.6
+  },
+  "Karnataka": {
+    "post_monsoon_avg": 9.0,
+    "pre_monsoon_avg": 12.0
+  },
+  "Kerala": {
+    "post_monsoon_avg": 3.0,
+    "pre_monsoon_avg": 5.5
+  },
+  "Madhya Pradesh": {
+    "post_monsoon_avg": 8.0,
+    "pre_monsoon_avg": 10.5
+  },
+  "Maharashtra": {
+    "post_monsoon_avg": 9.5,
+    "pre_monsoon_avg": 14.0
+  },
+  "Manipur": {
+    "post_monsoon_avg": 1.5,
+    "pre_monsoon_avg": 4.3
+  },
+  "Meghalaya": {
+    "post_monsoon_avg": 1.8,
+    "pre_monsoon_avg": 2.8
+  },
+  "Mizoram": {
+    "post_monsoon_avg": 1.5,
+    "pre_monsoon_avg": 3.0
+  },
+  "Nagaland": {
+    "post_monsoon_avg": 1.7,
+    "pre_monsoon_avg": 3.5
+  },
+  "Odisha": {
+    "post_monsoon_avg": 4.0,
+    "pre_monsoon_avg": 7.5
+  },
+  "Punjab": {
+    "post_monsoon_avg": 14.0,
+    "pre_monsoon_avg": 18.0
+  },
+  "Rajasthan": {
+    "post_monsoon_avg": 25.0,
+    "pre_monsoon_avg": 30.0
+  },
+  "Sikkim": {
+    "post_monsoon_avg": 1.5,
+    "pre_monsoon_avg": 3.0
+  },
+  "Tamil Nadu": {
+    "post_monsoon_avg": 9.5,
+    "pre_monsoon_avg": 13.0
+  },
+  "Telangana": {
+    "post_monsoon_avg": 8.0,
+    "pre_monsoon_avg": 11.5
+  },
+  "Tripura": {
+    "post_monsoon_avg": 0.9,
+    "pre_monsoon_avg": 2.8
+  },
+  "Uttar Pradesh": {
+    "post_monsoon_avg": 5.0,
+    "pre_monsoon_avg": 8.0
+  },
+  "Uttarakhand": {
+    "post_monsoon_avg": 4.0,
+    "pre_monsoon_avg": 7.0
+  },
+  "West Bengal": {
+    "post_monsoon_avg": 3.0,
+    "pre_monsoon_avg": 6.0
+  }
+}

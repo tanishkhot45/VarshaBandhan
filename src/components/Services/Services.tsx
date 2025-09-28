@@ -1,30 +1,32 @@
 // src/components/Services/Services.tsx
 import React from 'react';
+import { Droplets, Database, FileText, Leaf } from 'lucide-react';
 import { Calculator, Sun, BarChart, Users, Shield, Globe } from 'lucide-react';
 import './Services.css';
 
 const services = [
   {
-    icon: <Calculator className="icon" />,
-    title: 'Solar Calculator',
-    description: 'Accurately estimate your solar potential and savings with our calculator.',
+    icon: <Droplets className="icon" />,
+    title: 'Feasibility Calculator',
+    description: 'Estimate harvestable rainwater, peak runoff, and feasibility based on your site inputs.',
   },
   {
-    icon: <Sun className="icon" />,
-    title: 'System Design',
-    description: 'Get personalized solar panel system designs optimized for your roof and energy needs.',
+    icon: <Database className="icon" />,
+    title: 'Auto-Fetch & Compliance',
+    description: 'Pull rainfall normals, aquifer details, and groundwater data from IMD/CGWB datasets for compliance.',
   },
   {
-    icon: <BarChart className="icon" />,
-    title: 'Energy Analysis',
-    description: 'Detailed analysis of your energy consumption patterns to maximize solar efficiency.',
+    icon: <FileText className="icon" />,
+    title: 'DPR & BoQ Generation',
+    description: 'Get a detailed Decision Project Report with structure design, dimensions, bill of quantities, and payback.',
   },
   {
-    icon: <Globe className="icon" />,
+    icon: <Leaf className="icon" />,
     title: 'Environmental Impact',
-    description: 'Track your contribution to reducing carbon emissions and promoting sustainability.',
+    description: 'See your recharge volume, % runoff retained, subsidy eligibility, and annual AMC for long-term sustainability.',
   },
 ];
+
 
 const Services: React.FC = () => {
   return (

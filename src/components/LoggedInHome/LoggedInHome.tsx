@@ -4,54 +4,54 @@ import { ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 
 const LoggedInHome: React.FC = () => {
+  // Core features — only text & emojis changed
   const features = [
     {
-      icon: <span className="emoji-icon">🔢</span>,
-      title: "Solar Calculator",
-      description: "Accurately estimate your solar potential and savings with our AI-powered calculator.",
+      icon: <span className="emoji-icon">💧</span>,
+      title: "Rain Harvest Calculator",
+      description: "Estimate annual harvestable volume and peak runoff for design storms—ready for sizing and compliance.",
     },
     {
-      icon: <span className="emoji-icon">☀️</span>,
-      title: "Smart Roof Analysis",
-      description: "Get precise roof measurements for optimal solar panel placement.",
+      icon: <span className="emoji-icon">🪨</span>,
+      title: "Aquifer & Groundwater",
+      description: "Fetch principal aquifer and pre/post-monsoon groundwater depths from official sources for feasibility.",
     },
     {
-      icon: <span className="emoji-icon">⚡</span>,
-      title: "Energy Insights",
-      description: "Understand your consumption patterns for personalized recommendations.",
+      icon: <span className="emoji-icon">⛰️</span>,
+      title: "Soil & Slope Intelligence",
+      description: "Use soil/permeability class and DEM slope/drainage to choose the right recharge structure.",
     },
     {
-      icon: <span className="emoji-icon">👨‍🔧</span>,
-      title: "Expert Network",
-      description: "Connect with certified local solar panel installers.",
+      icon: <span className="emoji-icon">🧾</span>,
+      title: "DPR & Vendor-Ready BoQ",
+      description: "Download a detailed DPR with structure type/dimensions, filter stack, first-flush, BoQ, payback & AMC.",
     },
   ];
 
-  // These cards differ from the initial features and represent the user's journey after they log in:
+  // Journey steps — only text & emojis changed
   const journeySteps = [
     {
-      emoji: "🏠",
-      title: "Measure Your Rooftop",
-      description: "Utilize advanced technology to accurately measure your roof area and determine optimal solar panel placements.",
+      emoji: "📍",
+      title: "Locate & Capture Roof",
+      description: "Enter address/PIN + geotag. Auto-detect roof area, edit downpipes/orientation, and confirm property details.",
     },
     {
-      emoji: "💡",
-      title: "Assess Your Consumption",
-      description: "Input your device usage or electricity bill details to determine your monthly or yearly energy consumption.",
+      emoji: "☔",
+      title: "Auto-Fetch Official Data",
+      description: "Pull IMD rainfall normals, aquifer & hydrogeology, groundwater levels, soil class, and DEM slope/drainage.",
     },
     {
-      emoji: "⚙️",
-      title: "Combine Data & Compute",
-      description: "Integrate solar production estimates with your consumption patterns, ensuring an accurate forecast of potential savings.",
+      emoji: "🧮",
+      title: "Compute & Design",
+      description: "Calculate harvestable volume and peak runoff; size first-flush, pipes, and select pit/trench/shaft/borewell recharge.",
     },
     {
-      emoji: "📑",
-      title: "Get Your Detailed Report",
-      description: "Receive a comprehensive report with panel size, number of panels, expected production, and recommended configurations.",
+      emoji: "🧾",
+      title: "Get Your DPR",
+      description: "Download a comprehensive report with structure dimensions, BoQ & costs, subsidy notes, payback, and AMC.",
     },
   ];
 
-  // Scroll to the top when the component mounts
   useEffect(() => {
     window.scrollTo(0, 0);
   }, []);
@@ -63,21 +63,22 @@ const LoggedInHome: React.FC = () => {
         <div className="container">
           <div>
             <h1 className="hero-title">
-              Harness the Sun's Power with <span className="gradient-text">UrjaShakti</span>
+              Capture the Rain, Recharge the Ground with <span className="gradient-text">VarshaBandhan</span>
             </h1>
             <p className="hero-description">
-              Discover how solar energy can transform your home, reduce your bills, and help the environment.
+              Plan a compliant rooftop rainwater harvesting system. We auto-fetch rainfall normals, aquifer & groundwater data,
+              soil class, and DEM slope to size the right structure and BoQ fast and accurately.
             </p>
             <div className="hero-buttons">
               <Link to="/calculator" className="btn btn-primary">
-                Calculate Savings <ChevronRight className="btn-icon" />
+                Start Assessment <ChevronRight className="btn-icon" />
               </Link>
             </div>
           </div>
           <div className="hero-image-wrapper">
             <img
               src="/images/house.jpg"
-              alt="Solar panel setup"
+              alt="Rainwater harvesting on a rooftop"
               className="hero-image"
             />
           </div>
@@ -87,7 +88,7 @@ const LoggedInHome: React.FC = () => {
       {/* Features Section */}
       <section id="features" className="features">
         <div className="container">
-          <h2 className="section-title">Our Innovative Features</h2>
+          <h2 className="section-title">What VarshaBandhan Checks</h2>
           <div className="features-grid">
             {features.map((feature, index) => (
               <div key={index} className="feature-card">
@@ -103,9 +104,9 @@ const LoggedInHome: React.FC = () => {
       {/* Journey Section (4 Cards with Emojis) */}
       <section id="journey" className="journey-section">
         <div className="container">
-          <h2 className="journey-title">Your Solar Journey</h2>
-          <p className="journey-subtitle">
-            From measuring your rooftop to getting a detailed report, here's how UrjaShakti assists you every step of the way.
+          <h2 className="journey-title">Your RWH Journey</h2>
+        <p className="journey-subtitle">
+            From site capture to a vendor-ready DPR, VarshaBandhan guides you step-by-step with authoritative datasets.
           </p>
           <div className="journey-grid">
             {journeySteps.map((step, index) => (
@@ -122,12 +123,12 @@ const LoggedInHome: React.FC = () => {
       {/* CTA Section */}
       <section className="cta">
         <div className="container">
-          <h2 className="cta-title">Ready to Embrace Solar Energy?</h2>
+          <h2 className="cta-title">Ready to Recharge Your Plot?</h2>
           <p className="cta-description">
-            Take the first step towards energy independence. Get your personalized solar plan today.
+            Generate a detailed DPR with structure sizing, BoQ, and payback analysis tailored to your site.
           </p>
           <Link to="/calculator" className="btn btn-primary">
-            Get Your Free Solar Estimate <ChevronRight className="btn-icon" />
+            Get Your DPR <ChevronRight className="btn-icon" />
           </Link>
         </div>
       </section>

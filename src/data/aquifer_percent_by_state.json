@@ -1,0 +1,159 @@
+{
+  "Andhra Pradesh": {
+    "Alluvium (Porous/Unconfined)": 12,
+    "Sandstone (Porous)": 8,
+    "Limestone/Dolomite (Karstic)": 18,
+    "Crystalline Hard Rock (Fractured)": 62
+  },
+  "Arunachal Pradesh": {
+    "Alluvium (Porous/Unconfined)": 50,
+    "Sandstone (Porous)": 20,
+    "Crystalline Hard Rock (Fractured)": 30
+  },
+  "Assam": {
+    "Alluvium (Porous/Unconfined)": 85,
+    "Sandstone (Porous)": 10,
+    "Crystalline Hard Rock (Fractured)": 5
+  },
+  "Bihar": {
+    "Alluvium (Porous/Unconfined)": 95,
+    "Sandstone (Porous)": 5
+  },
+  "Chhattisgarh": {
+    "Sandstone (Porous)": 40,
+    "Limestone/Dolomite (Karstic)": 15,
+    "Crystalline Hard Rock (Fractured)": 45
+  },
+  "Delhi": {
+    "Alluvium (Porous/Unconfined)": 100
+  },
+  "Goa": {
+    "Basalt (Fractured/Fissured)": 60,
+    "Laterite (Secondary Porosity)": 40
+  },
+  "Gujarat": {
+    "Alluvium (Porous/Unconfined)": 55,
+    "Basalt (Fractured/Fissured)": 35,
+    "Sandstone (Porous)": 10
+  },
+  "Haryana": {
+    "Alluvium (Porous/Unconfined)": 100
+  },
+  "Himachal Pradesh": {
+    "Sandstone (Porous)": 20,
+    "Crystalline Hard Rock (Fractured)": 80
+  },
+  "Jammu & Kashmir": {
+    "Alluvium (Porous/Unconfined)": 50,
+    "Sandstone (Porous)": 20,
+    "Limestone/Dolomite (Karstic)": 10,
+    "Crystalline Hard Rock (Fractured)": 20
+  },
+  "Jharkhand": {
+    "Sandstone (Porous)": 30,
+    "Crystalline Hard Rock (Fractured)": 70
+  },
+  "Karnataka": {
+    "Basalt (Fractured/Fissured)": 10,
+    "Laterite (Secondary Porosity)": 30,
+    "Crystalline Hard Rock (Fractured)": 60
+  },
+  "Kerala": {
+    "Alluvium (Porous/Unconfined)": 15,
+    "Laterite (Secondary Porosity)": 60,
+    "Crystalline Hard Rock (Fractured)": 25
+  },
+  "Madhya Pradesh": {
+    "Basalt (Fractured/Fissured)": 30,
+    "Sandstone (Porous)": 35,
+    "Crystalline Hard Rock (Fractured)": 35
+  },
+  "Maharashtra": {
+    "Alluvium (Porous/Unconfined)": 10,
+    "Basalt (Fractured/Fissured)": 80,
+    "Laterite (Secondary Porosity)": 10
+  },
+  "Manipur": {
+    "Alluvium (Porous/Unconfined)": 40,
+    "Sandstone (Porous)": 40,
+    "Limestone/Dolomite (Karstic)": 10,
+    "Crystalline Hard Rock (Fractured)": 10
+  },
+  "Meghalaya": {
+    "Sandstone (Porous)": 40,
+    "Limestone/Dolomite (Karstic)": 40,
+    "Crystalline Hard Rock (Fractured)": 20
+  },
+  "Mizoram": {
+    "Sandstone (Porous)": 100
+  },
+  "Nagaland": {
+    "Alluvium (Porous/Unconfined)": 15,
+    "Sandstone (Porous)": 75,
+    "Crystalline Hard Rock (Fractured)": 10
+  },
+  "Odisha": {
+    "Alluvium (Porous/Unconfined)": 20,
+    "Sandstone (Porous)": 25,
+    "Crystalline Hard Rock (Fractured)": 55
+  },
+  "Punjab": {
+    "Alluvium (Porous/Unconfined)": 100
+  },
+  "Rajasthan": {
+    "Alluvium (Porous/Unconfined)": 20,
+    "Sandstone (Porous)": 35,
+    "Limestone/Dolomite (Karstic)": 15,
+    "Crystalline Hard Rock (Fractured)": 30
+  },
+  "Sikkim": {
+    "Alluvium (Porous/Unconfined)": 5,
+    "Crystalline Hard Rock (Fractured)": 95
+  },
+  "Tamil Nadu": {
+    "Alluvium (Porous/Unconfined)": 15,
+    "Sandstone (Porous)": 10,
+    "Laterite (Secondary Porosity)": 10,
+    "Crystalline Hard Rock (Fractured)": 65
+  },
+  "Telangana": {
+    "Alluvium (Porous/Unconfined)": 10,
+    "Sandstone (Porous)": 10,
+    "Crystalline Hard Rock (Fractured)": 80
+  },
+  "Tripura": {
+    "Alluvium (Porous/Unconfined)": 20,
+    "Sandstone (Porous)": 80
+  },
+  "Uttar Pradesh": {
+    "Alluvium (Porous/Unconfined)": 100
+  },
+  "Uttarakhand": {
+    "Alluvium (Porous/Unconfined)": 40,
+    "Crystalline Hard Rock (Fractured)": 60
+  },
+  "West Bengal": {
+    "Alluvium (Porous/Unconfined)": 90,
+    "Sandstone (Porous)": 10
+  },
+  "Andaman & Nicobar Islands": {
+    "Sandstone (Porous)": 50,
+    "Limestone/Dolomite (Karstic)": 50
+  },
+  "Chandigarh": {
+    "Alluvium (Porous/Unconfined)": 100
+  },
+  "Dadra & Nagar Haveli and Daman & Diu": {
+    "Basalt (Fractured/Fissured)": 100
+  },
+  "Lakshadweep": {
+    "Limestone/Dolomite (Karstic)": 100
+  },
+  "Puducherry": {
+    "Alluvium (Porous/Unconfined)": 70,
+    "Crystalline Hard Rock (Fractured)": 30
+  },
+  "Ladakh": {
+    "Crystalline Hard Rock (Fractured)": 100
+  }
+}

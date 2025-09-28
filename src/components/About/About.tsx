@@ -1,7 +1,7 @@
 // src/components/About/About.tsx
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Globe, Target } from 'lucide-react'; // Import icons
+import { Droplets, Target } from 'lucide-react'; // Changed icons
 import './About.css';
 import { Eye } from 'react-feather';
 
@@ -15,7 +15,7 @@ const About: React.FC = () => {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6 }}
         >
-          About UrjaShakti
+          About VarshaBandhan
         </motion.h2>
 
         <motion.p
@@ -24,7 +24,7 @@ const About: React.FC = () => {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.2 }}
         >
-          Empowering a sustainable future through innovative solar solutions.
+          Enabling sustainable groundwater recharge through site-specific feasibility, auto-fetched datasets, and vendor-ready DPRs.
         </motion.p>
 
         <div className="about-tabs">
@@ -41,7 +41,7 @@ const About: React.FC = () => {
               </div>
               <h3 className="about-title">Our Mission</h3>
               <p className="about-text">
-                To accelerate the global transition to sustainable energy by making solar power accessible, affordable, and simple for everyone.
+                To make rooftop rainwater harvesting accessible, compliant and affordable reducing tanker dependence and restoring aquifers for resilient communities.
               </p>
             </motion.div>
 
@@ -57,7 +57,7 @@ const About: React.FC = () => {
               </div>
               <h3 className="about-title">Our Vision</h3>
               <p className="about-text">
-                A world where clean, renewable energy powers every home and business, creating a sustainable future for generations to come.
+                A future where every monsoon drop is captured and recharged ensuring safe groundwater levels and sustainable water for all.
               </p>
             </motion.div>
           </div>
@@ -71,7 +71,7 @@ const About: React.FC = () => {
         >
           <h3 className="values-title">Our Values</h3>
           <div className="values-grid">
-            {['Innovation', 'Sustainability', 'Accessibility', 'Integrity'].map((value, index) => (
+            {['Compliance-first', 'Sustainability', 'Accessibility', 'Integrity'].map((value, index) => (
               <motion.div
                 key={value}
                 className="value-card"

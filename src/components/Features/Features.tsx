@@ -4,30 +4,32 @@ import './Features.css';
 
 const Features = () => {
   const features = [
-    {
-      title: 'Rooftop Analysis',
-      description:
-        'Accurately measure your rooftop area for optimal solar panel placement.',
-      icon: '🏠',
-    },
-    {
-      title: 'Electricity Consumption Analysis',
-      description:
-        'Analyze your energy usage patterns for personalized recommendations.',
-      icon: '⚡',
-    },
-    {
-      title: 'Solar System Recommendation',
-      description:
-        'Get detailed suggestions for the perfect solar setup for your needs.',
-      icon: '☀️',
-    },
-    {
-      title: 'Local Vendor Network',
-      description: 'Connect with trusted solar installers in your area.',
-      icon: '🤝',
-    },
-  ];
+  {
+    title: 'User Input Parameters',
+    description:
+      'Enter site details like address, roof type, open space, and existing borewell status to assess feasibility.',
+    icon: '🏠',
+  },
+  {
+    title: 'Auto-Fetched Data',
+    description:
+      'Seamlessly fetch rainfall normals, aquifer type, groundwater depth, soil class, and slope from government datasets.',
+    icon: '🌧️',
+  },
+  {
+    title: 'DPR & Recommendations',
+    description:
+      'Get a detailed Decision Project Report with harvestable volume, structure type, BoQ, cost estimate, subsidies, and payback.',
+    icon: '📑',
+  },
+  {
+    title: 'Vendor & AMC Network',
+    description:
+      'Connect with trusted local vendors, budget bands, and AMC support for long-term sustainability.',
+    icon: '🤝',
+  },
+];
+
 
   return (
     <section id="features" className="features">

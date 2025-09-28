@@ -1,3 +1,4 @@
+// src/components/Footer/Footer.tsx
 import React from 'react';
 import './Footer.css';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -11,47 +12,69 @@ const Footer: React.FC = () => {
   return (
     <footer className="footer" id="contact">
       <div className="footer-content">
+        {/* Brand Section */}
         <div className="footer-section">
-          <h3>UrjaShakti</h3>
-          <p>Empowering homes with solar energy</p>
+          <h3>Varsha Bandhan</h3>
+          <p>Recharge every drop, restore every aquifer.</p>
         </div>
+
+        {/* Quick Links */}
         <div className="footer-section">
           <h3>Quick Links</h3>
           <ul>
             <li>
-              <a href="/home">Features</a>
+              <a href="/#features">Features</a>
             </li>
             <li>
-              <a href="/home">About Us</a>
+              <a href="/#about">About Us</a>
             </li>
             <li>
-              <a href="/home">Contact</a>
+              <a href="/#contact">Contact</a>
             </li>
           </ul>
         </div>
+
+        {/* Social Media */}
         <div className="footer-section">
           <h3>Connect</h3>
           <ul className="social-links">
             <li>
-              <a href="https://www.facebook.com" target="_blank" rel="noopener noreferrer" aria-label="Facebook">
+              <a
+                href="https://www.facebook.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Facebook"
+              >
                 <FontAwesomeIcon icon={faFacebookF} />
               </a>
             </li>
             <li>
-              <a href="https://www.twitter.com" target="_blank" rel="noopener noreferrer" aria-label="Twitter">
+              <a
+                href="https://www.twitter.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Twitter"
+              >
                 <FontAwesomeIcon icon={faTwitter} />
               </a>
             </li>
             <li>
-              <a href="https://www.instagram.com" target="_blank" rel="noopener noreferrer" aria-label="Instagram">
+              <a
+                href="https://www.instagram.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Instagram"
+              >
                 <FontAwesomeIcon icon={faInstagram} />
               </a>
             </li>
           </ul>
         </div>
       </div>
+
+      {/* Footer Bottom */}
       <div className="footer-bottom">
-        <p>&copy; 2024 UrjaShakti. All rights reserved.</p>
+        <p>&copy; {new Date().getFullYear()} VarshaBandhan. All rights reserved.</p>
       </div>
     </footer>
   );
