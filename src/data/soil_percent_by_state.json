@@ -1,0 +1,144 @@
+{
+  "Andhra Pradesh": {
+    "Alluvial soils": 12,
+    "Red soils": 70,
+    "Black soils": 18
+  },
+  "Arunachal Pradesh": {
+    "Alluvial soils": 50,
+    "Red soils": 50
+  },
+  "Assam": {
+    "Alluvial soils": 85,
+    "Red soils": 15
+  },
+  "Bihar": {
+    "Alluvial soils": 95,
+    "Red soils": 5
+  },
+  "Chhattisgarh": {
+    "Red soils": 85,
+    "Black soils": 15
+  },
+  "Delhi": {
+    "Alluvial soils": 100
+  },
+  "Goa": {
+    "Black soils": 60,
+    "Laterite soils": 40
+  },
+  "Gujarat": {
+    "Alluvial soils": 55,
+    "Black soils": 35,
+    "Red soils": 10
+  },
+  "Haryana": {
+    "Alluvial soils": 100
+  },
+  "Himachal Pradesh": {
+    "Red soils": 100
+  },
+  "Jammu & Kashmir": {
+    "Alluvial soils": 50,
+    "Red soils": 40,
+    "Black soils": 10
+  },
+  "Jharkhand": {
+    "Red soils": 100
+  },
+  "Karnataka": {
+    "Black soils": 10,
+    "Laterite soils": 30,
+    "Red soils": 60
+  },
+  "Kerala": {
+    "Alluvial soils": 15,
+    "Laterite soils": 60,
+    "Red soils": 25
+  },
+  "Madhya Pradesh": {
+    "Black soils": 30,
+    "Red soils": 70
+  },
+  "Maharashtra": {
+    "Alluvial soils": 10,
+    "Black soils": 80,
+    "Laterite soils": 10
+  },
+  "Manipur": {
+    "Alluvial soils": 40,
+    "Red soils": 50,
+    "Black soils": 10
+  },
+  "Meghalaya": {
+    "Red soils": 60,
+    "Black soils": 40
+  },
+  "Mizoram": {
+    "Red soils": 100
+  },
+  "Nagaland": {
+    "Alluvial soils": 15,
+    "Red soils": 85
+  },
+  "Odisha": {
+    "Alluvial soils": 20,
+    "Red soils": 80
+  },
+  "Punjab": {
+    "Alluvial soils": 100
+  },
+  "Rajasthan": {
+    "Alluvial soils": 20,
+    "Red soils": 65,
+    "Black soils": 15
+  },
+  "Sikkim": {
+    "Alluvial soils": 5,
+    "Red soils": 95
+  },
+  "Tamil Nadu": {
+    "Alluvial soils": 15,
+    "Red soils": 75,
+    "Laterite soils": 10
+  },
+  "Telangana": {
+    "Alluvial soils": 10,
+    "Red soils": 90
+  },
+  "Tripura": {
+    "Alluvial soils": 20,
+    "Red soils": 80
+  },
+  "Uttar Pradesh": {
+    "Alluvial soils": 100
+  },
+  "Uttarakhand": {
+    "Alluvial soils": 40,
+    "Red soils": 60
+  },
+  "West Bengal": {
+    "Alluvial soils": 90,
+    "Red soils": 10
+  },
+  "Andaman & Nicobar Islands": {
+    "Red soils": 50,
+    "Black soils": 50
+  },
+  "Chandigarh": {
+    "Alluvial soils": 100
+  },
+  "Dadra & Nagar Haveli and Daman & Diu": {
+    "Black soils": 100
+  },
+  "Lakshadweep": {
+    "Black soils": 100
+  },
+  "Puducherry": {
+    "Alluvial soils": 70,
+    "Red soils": 30
+  },
+  "Ladakh": {
+    "Red soils": 100
+  }
+}

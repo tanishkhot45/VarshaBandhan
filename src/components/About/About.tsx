@@ -1,11 +1,21 @@
 // src/components/About/About.tsx
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Droplets, Target } from 'lucide-react'; // Changed icons
+import { Droplets, Target } from 'lucide-react'; // Droplets unused but kept as in original
 import './About.css';
 import { Eye } from 'react-feather';
+import { useTranslation } from 'react-i18next';
 
 const About: React.FC = () => {
+  const { t } = useTranslation();
+
+  const values = [
+    t('aboutSection.values.complianceFirst'),
+    t('aboutSection.values.sustainability'),
+    t('aboutSection.values.accessibility'),
+    t('aboutSection.values.integrity'),
+  ];
+
   return (
     <section id="about" className="about">
       <div className="container">
@@ -15,7 +25,7 @@ const About: React.FC = () => {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6 }}
         >
-          About VarshaBandhan
+          {t('aboutSection.title')}
         </motion.h2>
 
         <motion.p
@@ -24,7 +34,7 @@ const About: React.FC = () => {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.2 }}
         >
-          Enabling sustainable groundwater recharge through site-specific feasibility, auto-fetched datasets, and vendor-ready DPRs.
+          {t('aboutSection.description')}
         </motion.p>
 
         <div className="about-tabs">
@@ -34,14 +44,18 @@ const About: React.FC = () => {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6 }}
-              whileHover={{ y: -5, boxShadow: '0 10px 20px rgba(0, 0, 0, 0.1)', transition: { duration: 0.2 } }}
+              whileHover={{
+                y: -5,
+                boxShadow: '0 10px 20px rgba(0, 0, 0, 0.1)',
+                transition: { duration: 0.2 },
+              }}
             >
               <div className="about-icon">
                 <Target className="icon" />
               </div>
-              <h3 className="about-title">Our Mission</h3>
+              <h3 className="about-title">{t('aboutSection.missionTitle')}</h3>
               <p className="about-text">
-                To make rooftop rainwater harvesting accessible, compliant and affordable reducing tanker dependence and restoring aquifers for resilient communities.
+                {t('aboutSection.missionText')}
               </p>
             </motion.div>
 
@@ -50,14 +64,18 @@ const About: React.FC = () => {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.2 }}
-              whileHover={{ y: -5, boxShadow: '0 10px 20px rgba(0, 0, 0, 0.1)', transition: { duration: 0.2 } }}
+              whileHover={{
+                y: -5,
+                boxShadow: '0 10px 20px rgba(0, 0, 0, 0.1)',
+                transition: { duration: 0.2 },
+              }}
             >
               <div className="about-icon">
                 <Eye className="icon" />
               </div>
-              <h3 className="about-title">Our Vision</h3>
+              <h3 className="about-title">{t('aboutSection.visionTitle')}</h3>
               <p className="about-text">
-                A future where every monsoon drop is captured and recharged ensuring safe groundwater levels and sustainable water for all.
+                {t('aboutSection.visionText')}
               </p>
             </motion.div>
           </div>
@@ -69,9 +87,9 @@ const About: React.FC = () => {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.4 }}
         >
-          <h3 className="values-title">Our Values</h3>
+          <h3 className="values-title">{t('aboutSection.valuesTitle')}</h3>
           <div className="values-grid">
-            {['Compliance-first', 'Sustainability', 'Accessibility', 'Integrity'].map((value, index) => (
+            {values.map((value, index) => (
               <motion.div
                 key={value}
                 className="value-card"

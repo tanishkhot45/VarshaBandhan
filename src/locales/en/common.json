@@ -1,0 +1,630 @@
+{
+  "navbar": {
+    "features": "Features",
+    "services": "Services",
+    "about": "About us",
+    "calculator": "Calculator",
+    "dashboard": "Dashboard",
+    "login": "Login",
+    "signup": "Sign up"
+  },
+  "nav": {
+    "features": "Features",
+    "services": "Services",
+    "about": "About us"
+  },
+  "brand": {
+    "urjaShakti": "VarshaBandhan"
+  },
+  "common": {
+    "loading": "Loading...",
+    "errorPrefix": "Error:",
+    "selectOne": "Select one",
+    "saving": "Saving...",
+    "saved": "Saved"
+  },
+  "footer": {
+    "brandName": "Varsha Bandhan",
+    "tagline": "Treasure every drop, revive every groundwater level.",
+    "quickLinks": "Quick Links",
+    "aboutUs": "About us",
+    "contact": "Contact",
+    "connect": "Connect",
+    "facebook": "Facebook",
+    "twitter": "Twitter",
+    "instagram": "Instagram",
+    "rights": "All rights reserved."
+  },
+  "loggedInHome": {
+    "heroTitlePrefix": "Capture the Rain, Recharge the Ground with",
+    "heroDescription": "Plan a compliant rooftop rainwater harvesting system. We auto-fetch rainfall normals, aquifer and groundwater data, soil class, and DEM slope to size the right structure and BoQ fast and accurately.",
+    "heroButton": "Start Assessment",
+    "featuresSectionTitle": "What VarshaBandhan Checks",
+    "features": {
+      "rainHarvest": {
+        "title": "Rain Harvest Calculator",
+        "description": "Estimate annual harvestable volume and peak runoff for design storms—ready for sizing and compliance."
+      },
+      "aquifer": {
+        "title": "Aquifer & Groundwater",
+        "description": "Fetch principal aquifer and pre/post-monsoon groundwater depths from official sources for feasibility."
+      },
+      "soilSlope": {
+        "title": "Soil & Slope Intelligence",
+        "description": "Use soil/permeability class and DEM slope/drainage to choose the right recharge structure."
+      },
+      "dprBoq": {
+        "title": "DPR & Vendor-Ready BoQ",
+        "description": "Download a detailed DPR with structure type/dimensions, filter stack, first-flush, BoQ, payback & AMC."
+      }
+    },
+    "harvestingSectionTitle": "Types of Rainwater Harvesting",
+    "harvestingSectionSubtitle": "There are two main ways to use the rain that falls on your roof. These cards explain both in simple terms so you can see what fits your site.",
+    "harvestingTypes": {
+      "surfaceImpoundment": {
+        "title": "Surface Impoundment",
+        "summary": "Rain from your roof is collected and stored above ground in a tank, sump, cistern or lined pond.",
+        "points": {
+          "p1": "Roof water is filtered and led into a storage tank kept on the ground, underground or on the terrace.",
+          "p2": "Water is ready to use for gardening, floor cleaning, car washing and flushing toilets.",
+          "p3": "Useful where groundwater is poor or very deep, or where you want visible storage.",
+          "p4": "Needs regular cleaning of roof, gutters, filters and tank, plus a safe overflow for extra rain."
+        }
+      },
+      "artificialRecharge": {
+        "title": "Artificial Recharge",
+        "summary": "Filtered rainwater is directed into the ground to refill the aquifer and support wells/borewells.",
+        "points": {
+          "p1": "Roof water is filtered and then led to recharge pits, trenches or recharge/bore wells.",
+          "p2": "Water slowly soaks through the soil and reaches the underground aquifer instead of running off.",
+          "p3": "Helps raise groundwater levels, reduce flooding and improve well/borewell yield over time.",
+          "p4": "Works best where soil is permeable and recharge points are kept away from septic tanks and drains."
+        }
+      }
+    },
+    "journeySectionTitle": "Your RWH Journey",
+    "journeySectionSubtitle": "From site capture to a vendor-ready DPR, VarshaBandhan guides you step-by-step with authoritative datasets.",
+    "journey": {
+      "locateCapture": {
+        "title": "Locate & Capture Roof",
+        "description": "Enter address/PIN + geotag. Auto-detect roof area, edit downpipes/orientation, and confirm property details."
+      },
+      "autoFetch": {
+        "title": "Auto-Fetch Official Data",
+        "description": "Pull IMD rainfall normals, aquifer & hydrogeology, groundwater levels, soil class, and DEM slope/drainage."
+      },
+      "computeDesign": {
+        "title": "Compute & Design",
+        "description": "Calculate harvestable volume and peak runoff; size first-flush, pipes, and select pit/trench/shaft/borewell recharge."
+      },
+      "getDpr": {
+        "title": "Get Your DPR",
+        "description": "Download a comprehensive report with structure dimensions, BoQ & costs, subsidy notes, payback, and AMC."
+      }
+    },
+    "ctaTitle": "Check if Your Plot is Eligible for Rainwater Harvesting",
+    "ctaButton": "Check Eligibility"
+  },
+  "callToActionSection": {
+    "title": "Ready to Recharge with Varsha Bandhan?",
+    "description": "Check your site’s feasibility and generate a DPR tailored to your roof and location.",
+    "button": "Check Eligibility"
+  },
+  "welcomeSection": {
+    "title": "Welcome to Varsha Bandhan",
+    "description": "One-stop platform for rooftop rainwater harvesting feasibility, auto-fetched hydro data and DPR generation.",
+    "heroAlt": "Rooftop rainwater harvesting system on a modern house"
+  },
+  "dashboard": {
+    "loading": "Loading...",
+    "greeting": {
+      "morning": "Good morning",
+      "afternoon": "Good afternoon",
+      "evening": "Good evening"
+    },
+    "welcomeMessage": "Welcome to your VarshaBandhan dashboard",
+    "logout": "Logout",
+    "userDetailsTitle": "User Details",
+    "fullNameLabel": "Full name:",
+    "emailLabel": "Email address:"
+  },
+  "featuresPage": {
+    "title": "Our Features",
+    "cards": {
+      "userInput": {
+        "title": "User Input Parameters",
+        "description": "Enter site details like address, roof type, open space, and existing borewell status to assess feasibility."
+      },
+      "autoFetched": {
+        "title": "Auto-Fetched Data",
+        "description": "Seamlessly fetch rainfall normals, aquifer type, groundwater depth, soil class, and slope from government datasets."
+      },
+      "dpr": {
+        "title": "DPR & Recommendations",
+        "description": "Get a detailed Decision Project Report with harvestable volume, structure type, BoQ, cost estimate, subsidies, and payback."
+      },
+      "vendorNetwork": {
+        "title": "Vendor & AMC Network",
+        "description": "Connect with trusted local vendors, budget bands, and AMC support for long-term sustainability."
+      }
+    }
+  },
+  "servicesPage": {
+    "title": "Our Services",
+    "subtitle": "Discover how VarshaBandhan can help you design and implement rooftop rainwater harvesting with reliable data and practical guidance.",
+    "cards": {
+      "feasibility": {
+        "title": "Feasibility Calculator",
+        "description": "Estimate harvestable rainwater, peak runoff, and feasibility based on your site inputs."
+      },
+      "autoFetchCompliance": {
+        "title": "Auto-Fetch & Compliance",
+        "description": "Pull rainfall normals, aquifer details, and groundwater data from IMD/CGWB datasets for compliance."
+      },
+      "dprBoq": {
+        "title": "DPR & BoQ Generation",
+        "description": "Get a detailed Decision Project Report with structure design, dimensions, bill of quantities, and payback."
+      },
+      "environmentImpact": {
+        "title": "Environmental Impact",
+        "description": "See your recharge volume, % runoff retained, subsidy eligibility, and annual AMC for long-term sustainability."
+      }
+    }
+  },
+  "aboutSection": {
+    "title": "About VarshaBandhan",
+    "description": "Enabling sustainable groundwater recharge through site-specific feasibility, auto-fetched datasets, and vendor-ready DPRs.",
+    "missionTitle": "Our Mission",
+    "missionText": "To make rooftop rainwater harvesting accessible, compliant and affordable, reducing tanker dependence and restoring aquifers for resilient communities.",
+    "visionTitle": "Our Vision",
+    "visionText": "A future where every monsoon drop is captured and recharged, ensuring safe groundwater levels and sustainable water for all.",
+    "valuesTitle": "Our Values",
+    "values": {
+      "complianceFirst": "Compliance-first",
+      "sustainability": "Sustainability",
+      "accessibility": "Accessibility",
+      "integrity": "Integrity"
+    }
+  },
+  "loginPage": {
+    "title": "Welcome Back",
+    "description": "Login to access your VarshaBandhan tools.",
+    "emailLabel": "Email",
+    "passwordLabel": "Password",
+    "emailPlaceholder": "name@example.com",
+    "passwordPlaceholder": "********",
+    "button": "Login",
+    "footerText": "Don’t have an account?",
+    "footerLink": "Sign Up",
+    "errors": {
+      "emailRequired": "Email is required",
+      "emailInvalid": "Enter a valid email address",
+      "passwordRequired": "Password is required"
+    },
+    "notifications": {
+      "userNotFound": "User not found. Please sign up.",
+      "wrongPassword": "Invalid password. Please try again.",
+      "genericError": "Login failed. Please try again."
+    }
+  },
+  "signupPage": {
+    "title": "Create an Account",
+    "description": "Enter your details to join VarshaBandhan.",
+    "firstNameLabel": "First Name",
+    "lastNameLabel": "Last Name",
+    "emailLabel": "Email",
+    "passwordLabel": "Password",
+    "firstNamePlaceholder": "John",
+    "lastNamePlaceholder": "Doe",
+    "emailPlaceholder": "john.doe@example.com",
+    "passwordPlaceholder": "********",
+    "button": "Sign Up",
+    "buttonLoading": "Signing Up...",
+    "footerText": "Already have an account?",
+    "footerLink": "Login",
+    "errors": {
+      "firstNameRequired": "First Name is required",
+      "lastNameRequired": "Last Name is required",
+      "emailRequired": "Email is required",
+      "emailInvalid": "Enter a valid email address",
+      "passwordRequired": "Password is required",
+      "passwordMinLength": "Password must be at least 6 characters"
+    },
+    "notifications": {
+      "emailInUse": "The email address is already in use. Please use a different email or log in.",
+      "genericError": "An error occurred during signup. Please try again."
+    }
+  },
+  "rwhEligibilityPage": {
+  "title": "Rainwater Harvesting Eligibility Check",
+  "description": "Answer a few basic questions about your site and safety to see whether rooftop rainwater recharge / storage is practical.",
+  "fields": {
+    "locationContext": {
+      "label": "Where is your site located?",
+      "options": {
+        "denseUrban": "Dense urban area (tightly built neighbourhood / complex)",
+        "urban": "General urban area",
+        "periRural": "Peri-urban / rural setting"
+      }
+    },
+    "rechargeLegallyAllowed": {
+      "label": "Is groundwater recharge legally permitted in this area?",
+      "options": {
+        "yes": "Yes, recharge is allowed",
+        "no": "No, recharge is not allowed / restricted",
+        "notSure": "Not sure"
+      }
+    },
+    "roofSurface": {
+      "label": "What is the roof surface type?",
+      "options": {
+        "plainPaint": "Plain concrete / plaster (painted)",
+        "waterproofing": "Waterproofing treated (coating / membrane)",
+        "bitumenChemical": "Bituminous / heavy chemical coating"
+      }
+    },
+    "roofUse": {
+      "label": "What is the primary use of this roof?",
+      "options": {
+        "residential": "Residential use (homes / apartments)",
+        "parking": "Parking / roof parking",
+        "industrial": "Industrial / process use"
+      }
+    },
+    "roofMaterial": {
+      "label": "Roof / catchment material",
+      "options": {
+        "metal": "Metal / iron sheets",
+        "tiles": "Tiles",
+        "flat": "Flat RCC / concrete roof",
+        "thatched": "Thatched roof",
+        "grass": "Grass / landscaped surface",
+        "other": "Other surface"
+      }
+    },
+    "primaryWaterSource": {
+      "label": "Primary source of water today",
+      "options": {
+        "piped": "Piped supply",
+        "borewell": "Borewell",
+        "tanker": "Tanker water",
+        "mixed": "Mixed (more than one source)"
+      }
+    },
+    "numPeople": {
+      "label": "Number of people using the water"
+    },
+    "avgWaterDemand": {
+      "label": "Average water demand per person per day (litres)"
+    },
+    "okNonPotableUse": {
+      "label": "Are you okay to use this water only for non-potable uses (flushing, cleaning, gardening)?",
+      "options": {
+        "yes": "Yes, non-potable use is fine",
+        "no": "No, we need potable-quality water"
+      }
+    },
+    "openGroundSpace": {
+      "label": "How much open unpaved ground is available for recharge pits?",
+      "options": {
+        "none": "No open unpaved ground",
+        "verySmall": "Very small (only 1–2 m² type)",
+        "small": "Small but workable",
+        "comfortable": "Comfortable amount of open space"
+      }
+    },
+    "storageTankSpace": {
+      "label": "How much space is available for a storage tank / sump / cistern?",
+      "options": {
+        "none": "No space available",
+        "smallDrums": "Only small drums / barrels",
+        "oneThousand": "Space for ~1000 litre tank",
+        "twoThousandPlus": "Space for 2000 litres or more"
+      }
+    },
+    "septicProximity": {
+      "label": "How far is the nearest septic tank / soakpit from the proposed recharge point?",
+      "options": {
+        "noSeptic": "No septic tank / soakpit",
+        "within3": "Within 3 m",
+        "threeToTen": "Between 3–10 m",
+        "greaterTen": "More than 10 m away",
+        "unknown": "Not sure / not visible"
+      }
+    },
+    "sewerOnLine": {
+      "label": "Is there any sewer / drain line running along the recharge pipe route?",
+      "options": {
+        "no": "No",
+        "yes": "Yes",
+        "notSure": "Not sure"
+      }
+    },
+    "mainGoal": {
+      "label": "What is your primary goal from this RWH system?",
+      "options": {
+        "storageOnly": "Storage only (tanks / sumps)",
+        "rechargeOnly": "Recharge only",
+        "both": "Both storage and recharge"
+      }
+    }, 
+    "harvestUsePercent": {
+      "label": "What percentage of the annual harvestable volume do you plan to actually use?",
+      "placeholder": "e.g. 50"
+    }
+  },
+  "submit": {
+    "cta": "View Final Report"
+  },
+  "errors": {
+    "notAuthenticated": "Please log in to run the eligibility check.",
+    "saveFailed": "We could not save your answers. Please try again."
+  }
+},
+  "calculator": {
+    "hero": {
+      "title": "Recharge Your World",
+      "subtitle": "Assess rooftop / paved catchment, fetch rainfall & terrain data, and estimate recharge potential with VarshaBandhan.",
+      "imageAlt": "Rooftop with rainwater harvesting structures",
+      "searchPlaceholder": "Enter your location",
+      "searchButton": "Locate"
+    },
+    "map": {
+      "loading": "Loading map…",
+      "errorLoading": "Error loading Google Maps"
+    },
+    "sections": {
+      "map": {
+        "title": "Visualise Your Roof & Catchment"
+      },
+      "results": {
+        "title": "Your Rainwater Snapshot"
+      }
+    },
+    "cards": {
+      "area": {
+        "title": "Catchment Area"
+      },
+      "rain": {
+        "title": "Annual Rainfall"
+      },
+      "slope": {
+        "title": "Slope (DEM)"
+      },
+      "runoff": {
+        "title": "Peak Runoff (Rational)"
+      },
+      "harvest": {
+        "title": "Harvestable Volume"
+      },
+      "roofRunoff": {
+        "title": "Roof Runoff"
+      },
+      "aquifer": {
+        "title": "Principal Aquifer"
+      },
+      "soilType": {
+        "title": "Dominant Soil Type"
+      },
+      "gwDepth": {
+        "title": "Depth to Groundwater"
+      },
+      "structure": {
+        "title": "Recommended Structure"
+      },
+      "dims": {
+        "title": "Recommended Dimensions"
+      },
+      "feasibility": {
+        "title": "Feasibility"
+      }
+    },
+    "tooltips": {
+      "area": "Area of the roof / paved catchment that you drew on the map.",
+      "rain": "Typical amount of rain your location gets in a year, based on long-term rainfall datasets.",
+      "slope": "How steep the terrain is near your site, derived from digital elevation models (DEM).",
+      "runoff": "Estimated peak flow of rainwater off your catchment during a design-storm shower.",
+      "harvest": "Total volume of rainwater you can theoretically collect in a typical year from this catchment.",
+      "roofRunoff": "Estimated annual runoff from the roof / paved catchment area you drew, assuming a typical roof runoff coefficient (90%).",
+      "aquifer": "The dominant subsurface water-bearing formation (aquifer) below your site.",
+      "soilType": "Dominant soil group for this location based on state-level soil mapping. This influences infiltration and surface runoff.",
+      "gwDepth": "Approximate depth to the water table below ground level, based on monitoring data.",
+      "structure": "Broad type of recharge system that best suits your geology, rainfall and catchment size.",
+      "dims": "Suggested size or number of pits / trenches / shafts to safely handle design runoff.",
+      "feasibility": "Quick combined check of area, rainfall, slope and geology for recharge practicality."
+    },
+    "next": {
+      "energyEstimationCta": "Continue to Energy Estimation",
+      "viewReportCta": "Run Eligibility Check"
+    },
+    "errors": {
+      "saveCalculationFailed": "Failed to save your calculation. Please try again.",
+      "saveLocationFailed": "Failed to save your location. Please try again.",
+      "noAddress": "Please enter a location.",
+      "geocodeFailedWithStatus": "Geocoding failed: {{status}}",
+      "noLocationOrPolygon": "Please enter your location and draw your roof / catchment area on the map.",
+      "noAreaDrawn": "Please draw your roof / catchment area on the map to perform calculations."
+    }
+  },
+
+  "report": {
+    "title": "Rainwater Harvesting Report",
+    "loadingUser": "Loading...",
+    "errorLoadingUser": "Error loading user",
+    "signInPrompt": "Please sign in to view your report.",
+    "loadingReport": "Loading your rainwater harvesting report…",
+    "loadError": "Failed to load report. Please try again later.",
+
+    "hero": {
+      "siteSummaryHeading": "Site Summary – VarshaBandhan Assessment",
+      "description": "This site summary combines rooftop mapping, rainfall, terrain and aquifer setting with your basic eligibility answers.",
+      "harvestableLabel": "Harvestable Water (approx.)",
+      "dailyAverage": "~{{value}} litres/day on average"
+    },
+
+    "warnings": {
+      "aquiferDeeperThanGW": "Note: The mapped aquifer depth appears deeper than the estimated groundwater level. Please double-check local hydrogeological information before finalising the design."
+    },
+
+    "empty": {
+      "noData": "No data found yet. Complete the eligibility form and draw your roof on the map to generate a report.",
+      "eligibilityButton": "Eligibility Check",
+      "calculatorButton": "Mapping & Calculator"
+    },
+
+    "sections": {
+      "overallAssessment": { "title": "Overall Assessment" },
+      "siteParams": { "title": "Site & Location Parameters" },
+      "eligibility": { "title": "Eligibility & Site Constraints" },
+      "waterBalance": { "title": "Water Balance & Storage Performance" },
+      "finance": { "title": "Financial Overview" },
+      "actions": { "title": "Suggested Next Steps" }
+    },
+
+    "cards": {
+      "location": {
+        "title": "Location",
+        "stateLabel": "State:",
+        "districtLabel": "District:",
+        "coordinatesLabel": "Coordinates:"
+      },
+      "roofRain": {
+        "title": "Roof & Rain",
+        "roofAreaLabel": "Roof Area:",
+        "rainfallLabel": "Annual Rainfall:",
+        "harvestableLabel": "Harvestable Volume:",
+        "peakRunoffLabel": "Peak Runoff:"
+      },
+      "terrain": {
+        "title": "Terrain & Aquifer",
+        "slopeLabel": "Ground Slope:",
+        "hydroSettingLabel": "Hydro Setting:",
+        "aquiferLabel": "Principal Aquifer:",
+        "gwDepthLabel": "Groundwater Depth:"
+      },
+      "structure": {
+        "title": "Recommended Structure",
+        "typeLabel": "Type:",
+        "dimensionsLabel": "Dimensions:",
+        "feasibilityLabel": "Feasibility:"
+      },
+      "context": {
+        "title": "Site context & legal status",
+        "siteSettingLabel": "Site setting:",
+        "rechargePermissionLabel": "Recharge permission:",
+        "primaryObjectiveLabel": "Primary objective:"
+      },
+      "roofUse": {
+        "title": "Roof characteristics & water use",
+        "roofSurfaceLabel": "Roof surface:",
+        "roofUseLabel": "Roof utilisation:",
+        "waterUseTypeLabel": "Water use type:"
+      },
+      "space": {
+        "title": "Available space for RWH works",
+        "openAreaLabel": "Open unpaved area:",
+        "tankSpaceLabel": "Tank / sump space:"
+      },
+      "sanitation": {
+        "title": "Sanitation & groundwater safety",
+        "septicDistanceLabel": "Distance to septic system:",
+        "sewerLineLabel": "Sewer / drain on recharge line:"
+      },
+      "demand": {
+        "title": "Water demand & use",
+        "numPeopleLabel": "Number of people using this water:",
+        "avgDemandLabel": "Average demand per person:",
+        "harvestUsePercentLabel": "Share of roof run-off you plan to use:",
+        "primarySourceLabel": "Current primary water source:"
+      },
+      "waterBalance": {
+        "availabilityVsDemandTitle": "Monthly availability vs demand",
+        "tankLevelTitle": "Simulated storage tank filling"
+      }
+    },
+
+    "placeholders": {
+      "notAvailable": "Not available"
+    },
+
+    "labels": {
+      "eligibilityLabel": "Eligibility:",
+      "eligibility": {
+        "rechargePossible": "Recharge & Storage Possible",
+        "storageOnly": "Storage Only",
+        "notRecommended": "Not Recommended",
+        "notAssessed": "Not Assessed"
+      }
+    },
+
+    "eligibilityFootnote": "Based on legal, spatial, and safety constraints combined with hydrology from mapping.",
+
+    "monthShort": {
+      "jan": "Jan",
+      "feb": "Feb",
+      "mar": "Mar",
+      "apr": "Apr",
+      "may": "May",
+      "jun": "Jun",
+      "jul": "Jul",
+      "aug": "Aug",
+      "sep": "Sep",
+      "oct": "Oct",
+      "nov": "Nov",
+      "dec": "Dec"
+    },
+
+    "charts": {
+      "yAxisKL": "Volume (kL)",
+      "yAxisTank": "Tank fill (%)",
+      "availableLabel": "Available (harvested)",
+      "demandLabel": "Demand",
+      "tankLevelLabel": "End-of-month tank fill",
+      "waterBalanceFootnote": "This chart shows an approximate monthly split of annual harvest and demand using a typical Indian rainfall pattern.",
+      "tankLevelFootnote": "This chart simulates the filling and emptying of a storage tank of about {{capacity}} kL based on the monthly balance."
+    },
+
+    "finance": {
+      "cardTitle": "Indicative investment & savings",
+      "oneTimeCostLabel": "Estimated one-time cost",
+      "yearlySavingLabel": "Potential yearly saving",
+      "paybackLabel": "Indicative pay-back",
+      "paybackFallback": "Depends on actual water use and tariffs",
+      "coverageLabel": "Share of annual demand that can be met",
+      "notes": "These are ballpark figures using typical construction costs and water values. Local quotations, design complexity and material choices can shift costs up or down.",
+      "extraFootnote": "The tool assumes typical costs for small recharge structures and tanks, and that only part of the theoretical harvest replaces paid water. For formal design and budgeting, local quotations and detailed engineering are essential."
+    },
+
+    "pmKusum": {
+      "title": "For peri-urban / rural users – PM-KUSUM (solar pump)",
+      "intro": "For agricultural / rural users who rely on borewells or open wells, the PM-KUSUM scheme can reduce the running cost of pumping by supporting solar-powered pumps and small solar plants. It does not directly fund recharge pits or tanks, but works well in combination with good rainwater harvesting and groundwater recharge.",
+      "whoTitle": "Who it is for",
+      "whoText": "Individual farmers, groups of farmers, and Gram Panchayats in rural / peri-urban areas with irrigation pumps.",
+      "benefitTitle": "Typical benefit",
+      "benefitText": "Under the solar pump components, farmers usually receive a large capital subsidy (often around 60% of the pump cost from Central + State Governments), with most of the remaining cost covered via bank finance and only a small share paid upfront by the farmer.",
+      "linkTitle": "How it links to this site",
+      "linkText": "If your borewell or dugwell benefits from improved recharge on this plot, a subsidised solar pump can lift water with very low operating cost, improving long-term water security.",
+      "nextStepsTitle": "Next steps",
+      "nextStepsText": "Check current PM-KUSUM details with your State Renewable Energy Agency / Agriculture Department or the official scheme portal, as subsidy percentages and eligibility vary by state and category.",
+      "footnote": "Note: This report gives only an orientation. PM-KUSUM guidelines are updated periodically and implementation is state-specific; always refer to official notifications before planning investments."
+    },
+
+    "actions": {
+      "checklist": {
+        "title": "Action checklist",
+        "item1": "Confirm local regulations for groundwater recharge and storage with your municipality or panchayat.",
+        "item2": "Share this report with a qualified civil/structural engineer to finalise detailed design and safety checks.",
+        "item3": "Plan guttering, first-flush and filtration units so that the recommended structure receives clean roof run-off.",
+        "item4": "Monitor system performance during the first monsoon and revise operation (valves, overflow, cleaning) if needed."
+      }
+    },
+
+    "footer": {
+      "disclaimer": "This assessment is based on public datasets and basic user inputs. Before constructing any permanent structure, please cross-check with local groundwater regulations, building by-laws, and a qualified engineer or hydrogeologist.",
+      "downloadButton": "Download Report",
+      "downloading": "Preparing PDF…",
+      "downloadError": "Sorry, there was a problem generating the PDF. Please try again."
+    }
+  }
+
+}

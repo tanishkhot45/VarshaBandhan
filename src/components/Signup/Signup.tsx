@@ -1,14 +1,16 @@
 // src/components/Signup/Signup.tsx
-
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import './Signup.css';
 import { auth, db } from '../../firebase';
 import { createUserWithEmailAndPassword } from 'firebase/auth';
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
-import Notification from '../Notification/Notification'; // Import the Notification component
+import Notification from '../Notification/Notification';
+import { useTranslation } from 'react-i18next';
 
 const Signup: React.FC = () => {
+  const { t } = useTranslation();
+
   const [formData, setFormData] = useState({
     firstName: '',
     lastName: '',
@@ -23,12 +25,12 @@ const Signup: React.FC = () => {
     password: '',
   });
 
-  const [loading, setLoading] = useState(false); // Loading state
+  const [loading, setLoading] = useState(false);
 
   const [notification, setNotification] = useState<{
     message: string;
     type: 'error';
-  } | null>(null); // State for error notifications
+  } | null>(null);
 
   const navigate = useNavigate();
 
@@ -47,20 +49,20 @@ const Signup: React.FC = () => {
     };
 
     if (!formData.firstName.trim()) {
-      newErrors.firstName = 'First Name is required';
+      newErrors.firstName = t('signupPage.errors.firstNameRequired');
     }
     if (!formData.lastName.trim()) {
-      newErrors.lastName = 'Last Name is required';
+      newErrors.lastName = t('signupPage.errors.lastNameRequired');
     }
     if (!formData.email.trim()) {
-      newErrors.email = 'Email is required';
+      newErrors.email = t('signupPage.errors.emailRequired');
     } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
-      newErrors.email = 'Enter a valid email address';
+      newErrors.email = t('signupPage.errors.emailInvalid');
     }
     if (!formData.password.trim()) {
-      newErrors.password = 'Password is required';
+      newErrors.password = t('signupPage.errors.passwordRequired');
     } else if (formData.password.length < 6) {
-      newErrors.password = 'Password must be at least 6 characters';
+      newErrors.password = t('signupPage.errors.passwordMinLength');
     }
 
     setErrors(newErrors);
@@ -70,7 +72,7 @@ const Signup: React.FC = () => {
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     if (validateForm()) {
-      setLoading(true); // Start loading
+      setLoading(true);
       try {
         const userCredential = await createUserWithEmailAndPassword(
           auth,
@@ -78,13 +80,12 @@ const Signup: React.FC = () => {
           formData.password
         );
 
-        // Save user data in Firestore
         const userDocRef = doc(db, 'users', userCredential.user.uid);
         await setDoc(userDocRef, {
           firstName: formData.firstName,
           lastName: formData.lastName,
           email: formData.email,
-          createdAt: serverTimestamp(), // Store the timestamp
+          createdAt: serverTimestamp(),
         });
 
         navigate('/login');
@@ -92,18 +93,17 @@ const Signup: React.FC = () => {
         console.error('Error during signup:', error);
         if (error.code === 'auth/email-already-in-use') {
           setNotification({
-            message:
-              'The email address is already in use. Please use a different email or log in.',
+            message: t('signupPage.notifications.emailInUse'),
             type: 'error',
           });
         } else {
           setNotification({
-            message: 'An error occurred during signup. Please try again.',
+            message: t('signupPage.notifications.genericError'),
             type: 'error',
           });
         }
       } finally {
-        setLoading(false); // End loading
+        setLoading(false);
       }
     }
   };
@@ -123,54 +123,66 @@ const Signup: React.FC = () => {
       )}
       <div className="signup-container">
         <div className="signup-card">
-          <h2 className="signup-title">Create an Account</h2>
-          <p className="signup-description">Enter your details to join UrjaShakti.</p>
+          <h2 className="signup-title">{t('signupPage.title')}</h2>
+          <p className="signup-description">
+            {t('signupPage.description')}
+          </p>
           <form onSubmit={handleSignup}>
             <div className="form-group">
-              <label htmlFor="firstName">First Name</label>
+              <label htmlFor="firstName">
+                {t('signupPage.firstNameLabel')}
+              </label>
               <input
                 id="firstName"
                 type="text"
                 value={formData.firstName}
                 onChange={handleInputChange}
-                placeholder="John"
+                placeholder={t('signupPage.firstNamePlaceholder')}
               />
               {errors.firstName && (
                 <p className="error-text">{errors.firstName}</p>
               )}
             </div>
             <div className="form-group">
-              <label htmlFor="lastName">Last Name</label>
+              <label htmlFor="lastName">
+                {t('signupPage.lastNameLabel')}
+              </label>
               <input
                 id="lastName"
                 type="text"
                 value={formData.lastName}
                 onChange={handleInputChange}
-                placeholder="Doe"
+                placeholder={t('signupPage.lastNamePlaceholder')}
               />
               {errors.lastName && (
                 <p className="error-text">{errors.lastName}</p>
               )}
             </div>
             <div className="form-group">
-              <label htmlFor="email">Email</label>
+              <label htmlFor="email">
+                {t('signupPage.emailLabel')}
+              </label>
               <input
                 id="email"
                 type="email"
                 value={formData.email}
                 onChange={handleInputChange}
-                placeholder="john.doe@example.com"
+                placeholder={t('signupPage.emailPlaceholder')}
               />
-              {errors.email && <p className="error-text">{errors.email}</p>}
+              {errors.email && (
+                <p className="error-text">{errors.email}</p>
+              )}
             </div>
             <div className="form-group">
-              <label htmlFor="password">Password</label>
+              <label htmlFor="password">
+                {t('signupPage.passwordLabel')}
+              </label>
               <input
                 id="password"
                 type="password"
                 value={formData.password}
                 onChange={handleInputChange}
-                placeholder="********"
+                placeholder={t('signupPage.passwordPlaceholder')}
               />
               {errors.password && (
                 <p className="error-text">{errors.password}</p>
@@ -181,13 +193,15 @@ const Signup: React.FC = () => {
               className="signup-button"
               disabled={loading}
             >
-              {loading ? 'Signing Up...' : 'Sign Up'}
+              {loading
+                ? t('signupPage.buttonLoading')
+                : t('signupPage.button')}
             </button>
           </form>
           <p className="signup-footer">
-            Already have an account?{' '}
+            {t('signupPage.footerText')}{' '}
             <Link to="/login" className="signup-footer-link">
-              Login
+              {t('signupPage.footerLink')}
             </Link>
           </p>
         </div>

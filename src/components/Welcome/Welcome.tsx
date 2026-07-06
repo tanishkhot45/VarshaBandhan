@@ -1,17 +1,20 @@
 // src/components/Welcome/Welcome.tsx
 import React from 'react';
 import './Welcome.css';
+import { useTranslation } from 'react-i18next';
 
 const Welcome: React.FC = () => {
+  const { t } = useTranslation();
+
   return (
     <section className="welcome">
       <div className="welcome-container">
-        <h1>Welcome to Varsha Bandhan</h1>
-        <p>One-stop platform for rooftop rainwater harvesting feasibility, auto-fetched hydro data and DPR generation.</p>
+        <h1>{t('welcomeSection.title')}</h1>
+        <p>{t('welcomeSection.description')}</p>
         <div className="hero-image">
           <img
             src="/images/solar-panel-hero.jpg"
-            alt="Solar panels on a modern house"
+            alt={t('welcomeSection.heroAlt')}
           />
         </div>
       </div>

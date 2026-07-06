@@ -4,19 +4,20 @@ import React, {
   useRef,
   useState,
   useCallback,
-  useContext,
   useMemo,
+  useContext,
 } from 'react';
 import './Calculator.css';
 
 import {
   GoogleMap,
-  DrawingManager,
   Marker,
+  Polygon,
+  Polyline,
   useJsApiLoader,
 } from '@react-google-maps/api';
 
-// Keep your existing icons & UI
+// Icons
 import { ReactComponent as AreaIcon } from './icons/area.svg';
 import { ReactComponent as SunIcon } from './icons/rain.svg';
 import { ReactComponent as Harvest } from './icons/harvest.svg';
@@ -26,15 +27,11 @@ import { ReactComponent as Aquifer } from './icons/aquifer.svg';
 import { ReactComponent as Ground } from './icons/ground.svg';
 import { ReactComponent as Structure } from './icons/structure.svg';
 import { ReactComponent as Feas } from './icons/feas.svg';
-
-
-import {
-  FaRulerCombined,
-} from 'react-icons/fa';
+import { FaRulerCombined } from 'react-icons/fa';
 
 // Firebase
 import { db } from '../../firebase';
-import { collection, addDoc } from 'firebase/firestore';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 
 // Auth
 import { AuthContext } from '../../AuthContext';
@@ -42,17 +39,95 @@ import { AuthContext } from '../../AuthContext';
 // Router
 import { useNavigate } from 'react-router-dom';
 
+// i18n
+import { useTranslation } from 'react-i18next';
+
 // Static lookups
 import aquiferPercentByState from '../../data/aquifer_percent_by_state.json';
-import gwDepthByState from '../../data/groundwater_depth_by_state.json';
+import soilPercentByState from '../../data/soil_percent_by_state.json';
 
 // Google Maps
 const googleMapsApiKey = process.env.REACT_APP_GOOGLE_MAPS_API_KEY || '';
 const libraries: ('drawing' | 'geometry' | 'places' | 'visualization')[] = [
-  'drawing',
   'geometry',
   'places',
 ];
+
+// IMD RAINFALL DATA (mm/year)
+const IMD_RAINFALL_DATA: Record<string, number> = {
+  'Andaman & Nicobar Islands': 2909.44,
+  'Andhra Pradesh': 1061.15,
+  'Arunachal Pradesh': 2868.38,
+  Assam: 2346.13,
+  Bihar: 973.6,
+  Chandigarh: 1209.8,
+  Chhattisgarh: 1368.65,
+  'Dadra & Nagar Haveli': 3473.95,
+  'Daman & Diu': 2506.51,
+  Delhi: 668.58,
+  Goa: 3503.36,
+  Gujarat: 913.21,
+  Haryana: 678.66,
+  'Himachal Pradesh': 1114.4,
+  'Jammu & Kashmir': 1129.66,
+  Jharkhand: 1029.28,
+  Karnataka: 1454.82,
+  Kerala: 2739.31,
+  Ladakh: 366.85,
+  'Madhya Pradesh': 1300.2,
+  Maharashtra: 1356.51,
+  Manipur: 1450.09,
+  Meghalaya: 5176.99,
+  Mizoram: 1972.4,
+  Nagaland: 1604.19,
+  Odisha: 1407.47,
+  Puducherry: 1277.38,
+  Punjab: 691.0,
+  Rajasthan: 634.65,
+  Sikkim: 3598.97,
+  'Tamil Nadu': 1123.1,
+  Telangana: 1320.74,
+  Tripura: 1981.48,
+  'Uttar Pradesh': 833.45,
+  Uttarakhand: 1588.19,
+  'West Bengal': 1537.19,
+  India: 1243.84,
+};
+
+// GROUNDWATER DEPTH DATA (meters below ground level)
+const GW_DEPTH_DATA: Record<string, number> = {
+  'Andhra Pradesh': 21.64,
+  'Arunachal Pradesh': 6.17,
+  Assam: 11.58,
+  Bihar: 7.21,
+  Chhattisgarh: 17.18,
+  Goa: 8.73,
+  Gujarat: 26.42,
+  Haryana: 49.33,
+  'Himachal Pradesh': 15.3,
+  Jharkhand: 7.5,
+  Karnataka: 16.15,
+  Kerala: 25.93,
+  'Madhya Pradesh': 22.54,
+  Maharashtra: 18.3,
+  Meghalaya: 4.97,
+  Nagaland: 9.74,
+  Odisha: 7.92,
+  Punjab: 34.7,
+  Rajasthan: 72.88,
+  'Tamil Nadu': 24.47,
+  Telangana: 34.86,
+  Tripura: 14.55,
+  'Uttar Pradesh': 22.44,
+  Uttarakhand: 38.35,
+  'West Bengal': 10.27,
+  'Andaman and Nicobar': 2.96,
+  Chandigarh: 12.28,
+  'Daman & Diu': 6.15,
+  Delhi: 27.3,
+  'Jammu and Kashmir': 18.34,
+  Puducherry: 2.56,
+};
 
 type HydroSetting = 'Hard Rock' | 'Alluvium' | 'Mixed/Unknown';
 type FeasibilityStatus =
@@ -65,10 +140,14 @@ type HydroInfo = {
   principalAquifer: string;
 };
 
-type AdminArea = { state: string | null; district: string | null };
+type SoilGroup =
+  | 'Alluvial soils'
+  | 'Black soils'
+  | 'Red soils'
+  | 'Laterite soils'
+  | 'Unknown';
 
-const DATAGOV_KEY = process.env.REACT_APP_DATAGOV_API_KEY || '';
-const CGWB_DATASET_ID = process.env.REACT_APP_CGWB_WELL_DATASET_ID || ''; // optional
+type AdminArea = { state: string | null; district: string | null };
 
 // ---------------------- DESIGN CONSTANTS ----------------------
 const DESIGN_RETENTION_S = 20 * 60; // 20 min buffering
@@ -84,34 +163,63 @@ const TRENCH_MAX_LEN_M = 30;
 
 const SHAFT_DIA_M = 0.3;
 const SHAFT_DEPTH_M = 15;
+
 // --------------------------------------------------------------
+
+const clamp = (v: number, min: number, max: number) =>
+  Math.max(min, Math.min(max, v));
+
+const formatOneDecimal = (v: number) => (Math.round(v * 10) / 10).toFixed(1);
+
+const toRad = (deg: number) => (deg * Math.PI) / 180;
+const haversineKm = (lat1: number, lon1: number, lat2: number, lon2: number) => {
+  const R = 6371; // km
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) *
+      Math.cos(toRad(lat2)) *
+      Math.sin(dLon / 2) *
+      Math.sin(dLon / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return R * c;
+};
 
 const Calculator: React.FC = () => {
   const { user } = useContext(AuthContext);
   const userId = user ? user.uid : null;
 
+  const { t } = useTranslation();
+
   // ======= STATE =======
   const [areaResult, setAreaResult] = useState<number>(0);
   const [annualRainMM, setAnnualRainMM] = useState<number>(0);
   const [harvestableKL, setHarvestableKL] = useState<number>(0);
-  const [peakRunoffLps, setPeakRunoffLps] = useState<number>(0);
+  const [roofRunoffKL, setRoofRunoffKL] = useState<number>(0);
+  const [peakRunoffM3PerHr, setPeakRunoffM3PerHr] = useState<number>(0);
   const [slopePercent, setSlopePercent] = useState<number>(0);
-  const [recommendedStructure, setRecommendedStructure] = useState<string>('—');
+  const [recommendedStructure, setRecommendedStructure] =
+    useState<string>('—');
   const [feasibilityStatus, setFeasibilityStatus] = useState<string>('—');
   const [principalAquifer, setPrincipalAquifer] = useState<string>('—');
+  const [soilType, setSoilType] = useState<string>('—');
   const [gwDepthM, setGwDepthM] = useState<number | null>(null);
   const [gwDepthSource, setGwDepthSource] = useState<string>('');
   const [recommendedDims, setRecommendedDims] = useState<string>('—');
 
-  // Map
-  const [mapCenter, setMapCenter] = useState({ lat: 28.6139, lng: 77.209 });
+  // Map (centered on Tamil Nadu)
+  const [mapCenter, setMapCenter] = useState({ lat: 11.1271, lng: 78.6569 });
   const [markerPosition, setMarkerPosition] =
     useState<google.maps.LatLngLiteral | null>(null);
   const mapRef = useRef<google.maps.Map | null>(null);
-  const [drawingManagerRef, setDrawingManagerRef] =
-    useState<google.maps.drawing.DrawingManager | null>(null);
   const [selectedPolygon, setSelectedPolygon] =
     useState<google.maps.Polygon | null>(null);
+  // Custom drawing state (replaces the deprecated google.maps.drawing.DrawingManager)
+  const [isDrawing, setIsDrawing] = useState<boolean>(false);
+  const [drawingPath, setDrawingPath] = useState<google.maps.LatLngLiteral[]>(
+    []
+  );
 
   // Services
   const elevationServiceRef =
@@ -127,7 +235,10 @@ const Calculator: React.FC = () => {
     window.scrollTo(0, 0);
   }, []);
 
-  const { isLoaded, loadError } = useJsApiLoader({ googleMapsApiKey, libraries });
+  const { isLoaded, loadError } = useJsApiLoader({
+    googleMapsApiKey,
+    libraries,
+  });
 
   const mapOptions = useMemo<google.maps.MapOptions>(
     () => ({
@@ -145,29 +256,18 @@ const Calculator: React.FC = () => {
     []
   );
 
+  // src/components/Calculator/Calculator.tsx (Modified)
   const onMapLoad = useCallback((map: google.maps.Map) => {
     mapRef.current = map;
     elevationServiceRef.current = new google.maps.ElevationService();
     geocoderRef.current = new google.maps.Geocoder();
+    map.setCenter({ lat: 11.1271, lng: 78.6569 });
+
+    // Change the zoom from 6 to 7.5
+    map.setZoom(7.5);
   }, []);
 
-  const drawingManagerOptions =
-    useMemo<google.maps.drawing.DrawingManagerOptions>(() => {
-      if (!isLoaded || !window.google) return { drawingControl: false };
-      return {
-        drawingControl: true,
-        drawingControlOptions: {
-          position: window.google.maps.ControlPosition.TOP_CENTER,
-          drawingModes: [window.google.maps.drawing.OverlayType.POLYGON],
-        },
-        polygonOptions: { editable: true, draggable: true },
-      };
-    }, [isLoaded]);
-
   // ======= HELPERS =======
-  const clamp = (v: number, min: number, max: number) =>
-    Math.max(min, Math.min(max, v));
-
   const getPolygonCentroid = (
     polygon: google.maps.Polygon
   ): google.maps.LatLng | null => {
@@ -184,16 +284,23 @@ const Calculator: React.FC = () => {
     return new google.maps.LatLng(latSum / n, lngSum / n);
   };
 
-  const normalize = (s: string | undefined | null) =>
-    (s || '').replace(/\s+/g, ' ').trim();
+  // ---- Clean up labels, avoid "[no name]" ----
+  const normalize = (s: string | undefined | null) => {
+    const v = (s || '').replace(/\s+/g, ' ').trim();
+    if (!v) return '';
+    if (/^\[?no name\]?$/i.test(v)) return '';
+    if (/^unnamed/i.test(v)) return '';
+    return v;
+  };
 
   const normalizeState = (raw: string) => {
     const s = normalize(raw);
     const map: Record<string, string> = {
       'NCT of Delhi': 'Delhi',
       'Jammu and Kashmir': 'Jammu & Kashmir',
-      'Dadra and Nagar Haveli and Daman and Diu':
-        'Dadra & Nagar Haveli and Daman & Diu',
+      'Dadra and Nagar Haveli and Daman and Diu': 'Dadra & Nagar Haveli',
+      'Andaman and Nicobar Islands': 'Andaman & Nicobar Islands',
+      Pondicherry: 'Puducherry',
     };
     return map[s] || s;
   };
@@ -205,22 +312,48 @@ const Calculator: React.FC = () => {
     new Promise((resolve) => {
       const g = geocoderRef.current;
       if (!g) return resolve({ state: null, district: null });
+
       g.geocode({ location: { lat, lng: lon } }, (results, status) => {
-        if (status !== 'OK' || !results)
+        if (status !== 'OK' || !results) {
           return resolve({ state: null, district: null });
+        }
+
         let state: string | null = null;
         let district: string | null = null;
+
+        const getComp = (
+          comps: google.maps.GeocoderAddressComponent[],
+          type: string
+        ) => comps.find((c) => c.types.includes(type))?.long_name;
+
         for (const r of results) {
           const comps = r.address_components || [];
-          const st = comps.find((c) =>
-            c.types.includes('administrative_area_level_1')
-          )?.long_name;
-          const dist = comps.find((c) =>
-            c.types.includes('administrative_area_level_2')
-          )?.long_name;
-          if (st && !state) state = normalizeState(st);
-          if (dist && !district) district = normalize(dist);
+
+          if (!state) {
+            const stRaw = getComp(comps, 'administrative_area_level_1');
+            if (stRaw) state = normalizeState(stRaw);
+          }
+
+          if (!district) {
+            const candRaw: (string | undefined)[] = [
+              getComp(comps, 'administrative_area_level_2'),
+              getComp(comps, 'administrative_area_level_3'),
+              getComp(comps, 'locality'),
+              getComp(comps, 'sublocality_level_1') ||
+                getComp(comps, 'sublocality') ||
+                getComp(comps, 'postal_town'),
+            ];
+
+            for (const c of candRaw) {
+              const n = normalize(c);
+              if (n) {
+                district = n;
+                break;
+              }
+            }
+          }
         }
+
         resolve({ state, district });
       });
     });
@@ -239,7 +372,8 @@ const Calculator: React.FC = () => {
         { lat, lng: lon + dLon },
       ];
       svc.getElevationForLocations({ locations }, (results, status) => {
-        if (status !== 'OK' || !results || results.length < 3) return resolve(0);
+        if (status !== 'OK' || !results || results.length < 3)
+          return resolve(0);
         const z0 = results[0].elevation ?? 0;
         const zLat = results[1].elevation ?? z0;
         const zLon = results[2].elevation ?? 0;
@@ -308,59 +442,69 @@ const Calculator: React.FC = () => {
     }
   };
 
-  // ======= RAINFALL =======
-  const getAnnualRainfallMM = async (lat: number, lon: number): Promise<number> => {
-    const powerUrl = `https://power.larc.nasa.gov/api/temporal/climatology/point?parameters=PRECTOTCORR&community=SB&longitude=${lon}&latitude=${lat}&format=JSON`;
-    try {
-      const res = await fetch(powerUrl);
-      const data = await res.json();
-      const monthly = data?.properties?.parameter?.PRECTOTCORR;
-      if (monthly) {
-        const days: Record<string, number> = {
-          JAN: 31, FEB: 28.25, MAR: 31, APR: 30, MAY: 31, JUN: 30,
-          JUL: 31, AUG: 31, SEP: 30, OCT: 31, NOV: 30, DEC: 31,
-        };
-        let annual = 0;
-        for (const [mon, val] of Object.entries<number>(monthly))
-          annual += (val ?? 0) * (days[mon] ?? 30);
-        if (annual > 0) return annual;
-      }
-    } catch {}
-    try {
-      const res2 = await fetch(
-        `https://archive-api.open-meteo.com/v1/era5?latitude=${lat}&longitude=${lon}&start_date=1995-01-01&end_date=2024-12-31&monthly=precipitation_sum&timezone=UTC`
-      );
-      const j = await res2.json();
-      const m = (j?.monthly?.precipitation_sum as number[]) || [];
-      const t = (j?.monthly?.time as string[]) || [];
-      if (m.length && m.length === t.length) {
-        const byYear: Record<string, number> = {};
-        for (let i = 0; i < t.length; i++) {
-          const y = t[i].slice(0, 4);
-          byYear[y] = (byYear[y] ?? 0) + (m[i] ?? 0);
-        }
-        const yrs = Object.keys(byYear);
-        const total = yrs.reduce((a, y) => a + byYear[y], 0);
-        return total / yrs.length || 0;
-      }
-    } catch {}
-    return 0;
+  // ======= RAINFALL FROM IMD DATA =======
+  const getAnnualRainfallFromIMD = (state: string | null): number => {
+    if (!state) return 0;
+
+    // Try exact match first
+    if (IMD_RAINFALL_DATA[state]) {
+      return IMD_RAINFALL_DATA[state];
+    }
+
+    // Try case-insensitive match
+    const stateKey = Object.keys(IMD_RAINFALL_DATA).find(
+      (key) => key.toLowerCase() === state.toLowerCase()
+    );
+
+    if (stateKey) {
+      return IMD_RAINFALL_DATA[stateKey];
+    }
+
+    // Return India average as fallback
+    return IMD_RAINFALL_DATA['India'] || 1243.84;
+  };
+
+  // ======= GROUNDWATER DEPTH FROM PROVIDED CONSTANTS =======
+  const getGWDepthFromData = (state: string | null): number | null => {
+    if (!state) return null;
+
+    // Try exact match first
+    if (GW_DEPTH_DATA[state]) {
+      return GW_DEPTH_DATA[state];
+    }
+
+    // Try case-insensitive match
+    const stateKey = Object.keys(GW_DEPTH_DATA).find(
+      (key) => key.toLowerCase() === state.toLowerCase()
+    );
+
+    if (stateKey) {
+      return GW_DEPTH_DATA[stateKey];
+    }
+
+    return null;
   };
 
   // ======= Aquifer from Macrostrat (fallback) =======
   const inferAquiferLabelFromText = (text: string): string => {
-    const t = (text || '').toLowerCase();
-    if (/(alluv|unconsolidated|colluv|fluvial|delta|silt|sand|clay|gravel)/i.test(t))
+    const tText = (text || '').toLowerCase();
+    if (
+      /(alluv|unconsolidated|colluv|fluvial|delta|silt|sand|clay|gravel)/i.test(
+        tText
+      )
+    )
       return 'Alluvium (porous)';
-    if (/(basalt|trap|deccan|dolerite|andesite|rhyolite)/i.test(t))
+    if (/(basalt|trap|deccan|dolerite|andesite|rhyolite)/i.test(tText))
       return 'Basalt (fractured)';
-    if (/(sandstone|arenite)/i.test(t)) return 'Sandstone (porous)';
-    if (/(limestone|dolomite|karst)/i.test(t))
+    if (/(sandstone|arenite)/i.test(tText)) return 'Sandstone (porous)';
+    if (/(limestone|dolomite|karst)/i.test(tText))
       return 'Limestone/Dolomite (karstic)';
-    if (/(granite|gneiss|schist|quartzite|charnock|diorite|gabbro)/i.test(t))
+    if (/(granite|gneiss|schist|quartzite|charnock|diorite|gabbro)/i.test(
+      tText
+    ))
       return 'Crystalline hard rock (fractured)';
-    if (/(laterite|lateritic)/i.test(t)) return 'Laterite';
-    if (/(shale|mudstone|siltstone)/i.test(t))
+    if (/(laterite|lateritic)/i.test(tText)) return 'Laterite';
+    if (/(shale|mudstone|siltstone)/i.test(tText))
       return 'Shale/Siltstone (low flow)';
     return 'Mixed/Unknown';
   };
@@ -379,9 +523,13 @@ const Calculator: React.FC = () => {
       const strat = (units?.[0]?.strat_name || '').toString();
       const text = `${lith} ${strat}`;
       const isAlluv =
-        /(alluv|unconsolidated|silt|sand|clay|gravel|colluv|fluvial)/i.test(text);
+        /(alluv|unconsolidated|silt|sand|clay|gravel|colluv|fluvial)/i.test(
+          text
+        );
       const isHardRock =
-        /(basalt|granite|gneiss|schist|quartzite|dolerite|diorite|rhyolite|andesite)/i.test(text);
+        /(basalt|granite|gneiss|schist|quartzite|dolerite|diorite|rhyolite|andesite)/i.test(
+          text
+        );
       let hydro: HydroSetting = 'Mixed/Unknown';
       if (isAlluv && !isHardRock) hydro = 'Alluvium';
       else if (isHardRock && !isAlluv) hydro = 'Hard Rock';
@@ -392,10 +540,10 @@ const Calculator: React.FC = () => {
     }
   };
 
-  // ======= State-% Aquifer lookup =======
+  // ======= State-% Aquifer lookup (fallback) =======
   const dominantAquiferFromState = (
     state: string | null
-  ): { label: string; percent?: number } | null => {
+  ): { label: string } | null => {
     if (!state) return null;
     const rec = (aquiferPercentByState as any)[state];
     if (!rec || typeof rec !== 'object' || Object.keys(rec).length === 0)
@@ -408,185 +556,254 @@ const Calculator: React.FC = () => {
         bestLabel = label;
       }
     }
-    if (bestLabel)
-      return {
-        label: bestLabel,
-        percent: bestPct >= 0 ? Math.round(bestPct) : undefined,
-      };
+    if (bestLabel) {
+      return { label: bestLabel };
+    }
     return null;
   };
 
   const hydroSettingFromAquiferLabel = (label: string): HydroSetting => {
-    if (/alluv/i.test(label)) return 'Alluvium';
+    const l = label.toLowerCase();
+
     if (
-      /basalt|trap|granite|gneiss|schist|quartzite|crystalline|hard rock|dolerite|rhyolite|andesite/i.test(
+      l.includes('alluvium') ||
+      l.includes('alluvial') ||
+      l.includes('sandstone') ||
+      l.includes('porous')
+    ) {
+      return 'Alluvium';
+    }
+
+    if (
+      /basalt|trap|granite|gneiss|schist|quartzite|crystalline|hard rock|dolerite|rhyolite|andesite|gabbro/i.test(
         label
       )
-    )
+    ) {
       return 'Hard Rock';
+    }
+
+    if (l.includes('laterite')) {
+      return 'Mixed/Unknown';
+    }
+
+    if (l.includes('limestone') || l.includes('dolomite') || l.includes('karst')) {
+      return 'Mixed/Unknown';
+    }
+
     return 'Mixed/Unknown';
   };
 
-  // ======= Groundwater Depth (CGWB → fallback JSON) =======
-  const median = (arr: number[]) => {
-    const a = arr.filter((x) => Number.isFinite(x)).sort((x, y) => x - y);
-    if (!a.length) return null;
-    const m = Math.floor(a.length / 2);
-    return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
-  };
+  // ======= Soil from State lookup =======
+  const dominantSoilFromState = (
+    state: string | null
+  ): { label: string; percent?: number } | null => {
+    if (!state) return null;
+    const rec = (soilPercentByState as any)[state];
+    if (!rec || typeof rec !== 'object' || Object.keys(rec).length === 0)
+      return null;
 
-  const getGWDepthFromDataGov = async (
-    state: string | null,
-    district: string | null,
-    season: 'Pre-monsoon' | 'Post-monsoon'
-  ): Promise<number | null> => {
-    if (!DATAGOV_KEY || !CGWB_DATASET_ID || !state) return null;
-
-    const FIELD = {
-      state: ['state', 'statename', 'state_name', 'stname'],
-      district: ['district', 'districtname', 'district_name', 'distname'],
-      season: ['season', 'seas', 'monitoring_season'],
-      wl: [
-        'water_level',
-        'gw_level',
-        'waterlevel',
-        'water_level_m_bgl',
-        'depth_to_water_level',
-        'dtw_m_bgl',
-      ],
-    };
-
-    const enc = (v: string) => encodeURIComponent(v);
-    const tries: string[] = [];
-    for (const st of FIELD.state) {
-      for (const ss of FIELD.season) {
-        const base = `https://api.data.gov.in/resource/${CGWB_DATASET_ID}?api-key=${DATAGOV_KEY}&format=json&limit=5000`;
-        let url = `${base}&filters[${st}]=${enc(state)}&filters[${ss}]=${enc(
-          season
-        )}`;
-        if (district) {
-          for (const d of FIELD.district) {
-            tries.push(`${url}&filters[${d}]=${enc(district)}`);
-          }
-        } else {
-          tries.push(url);
-        }
+    let bestLabel = '';
+    let bestPct = -1;
+    for (const [label, pct] of Object.entries<number>(rec)) {
+      if (typeof pct === 'number' && pct > bestPct) {
+        bestPct = pct;
+        bestLabel = label;
       }
     }
+    if (!bestLabel) return null;
 
-    for (const url of tries) {
-      try {
-        const res = await fetch(url);
-        const j = await res.json();
-        const recs: any[] = j?.records || [];
-        if (!recs.length) continue;
-        const wlKey = Object.keys(recs[0]).find((k) =>
-          FIELD.wl.includes(k.toLowerCase())
-        );
-        if (!wlKey) continue;
-        const values: number[] = recs
-          .map((r) => parseFloat(r[wlKey]))
-          .filter((v) => Number.isFinite(v) && v >= 0 && v < 200);
-        const med = median(values);
-        if (med != null) return med;
-      } catch {}
-    }
-    return null;
+    return {
+      label: bestLabel,
+      percent: bestPct >= 0 ? Math.round(bestPct) : undefined,
+    };
   };
 
-  const getGWDepthFromLookup = (
-    state: string | null,
-    season: 'Pre-monsoon' | 'Post-monsoon'
-  ): number | null => {
-    if (!state) return null;
-    const rec = (gwDepthByState as any)[state];
-    if (!rec) return null;
-    const key = season === 'Pre-monsoon' ? 'pre_monsoon_avg' : 'post_monsoon_avg';
-    const v = rec[key];
-    return typeof v === 'number' ? v : null;
+  const soilGroupFromLabel = (label: string): SoilGroup => {
+    const l = label.toLowerCase();
+    if (l.includes('alluvial')) return 'Alluvial soils';
+    if (l.includes('black')) return 'Black soils';
+    if (l.includes('laterite')) return 'Laterite soils';
+    if (l.includes('red')) return 'Red soils';
+    return 'Unknown';
   };
 
   // ======= HYDRO CALCS =======
-  const getRunoffCoefficient = (hydro: HydroSetting) =>
-    hydro === 'Alluvium' ? 0.8 : 0.85;
+
+  // Base runoff by hydro setting (for dynamic computations like peak flow)
+  const baseRunoffCoefficient = (hydro: HydroSetting): number => {
+    if (hydro === 'Alluvium') return 0.65;
+    if (hydro === 'Hard Rock') return 0.8;
+    return 0.7;
+  };
+
+  // Soil adjustment to runoff
+  const soilRunoffDelta = (soil: SoilGroup): number => {
+    switch (soil) {
+      case 'Alluvial soils':
+        return -0.05;
+      case 'Red soils':
+        return 0.0;
+      case 'Laterite soils':
+        return 0.03;
+      case 'Black soils':
+        return 0.07;
+      default:
+        return 0.0;
+    }
+  };
+
+  const getRunoffCoefficient = (
+    hydro: HydroSetting,
+    soil: SoilGroup
+  ): number => {
+    const base = baseRunoffCoefficient(hydro);
+    const eff = base + soilRunoffDelta(soil);
+    return clamp(eff, 0.35, 0.95);
+  };
 
   const estimateIntensity = (annualMM: number): number =>
     annualMM >= 2500 ? 75 : annualMM >= 1500 ? 50 : 25;
 
-  const chooseStructure = (
-    hydro: HydroSetting,
-    areaM2: number,
-    annualMM: number
-  ): string => {
-    if (hydro === 'Hard Rock')
-      return areaM2 > 150 ? 'Recharge Shaft / Borewell Recharge' : 'Recharge Pit';
-    if (hydro === 'Alluvium')
-      return areaM2 > 150 ? 'Recharge Trench' : 'Recharge Pit';
-    if (annualMM > 1800 && areaM2 > 150) return 'Recharge Trench';
-    return 'Recharge Pit';
+  // ======= NEW STRUCTURE LOGIC BASED ON GROUNDWATER DEPTH =======
+  const chooseStructure = (gwDepthM: number | null): string => {
+    if (gwDepthM === null) return 'Recharge Pit'; // fallback
+
+    if (gwDepthM < 3) {
+      return 'Storage Tank';
+    } else if (gwDepthM >= 3 && gwDepthM < 10) {
+      return 'Recharge Pit';
+    } else {
+      // gwDepthM >= 10
+      return 'Recharge Pit + Shaft';
+    }
   };
 
+  // ======= NEW FEASIBILITY CALCULATION: based on GW depth + peak runoff =======
   const computeFeasibilityStatus = (
-    areaM2: number,
-    annualMM: number,
-    slopePct: number,
-    hydro: HydroSetting,
-    peakLps: number
-  ): FeasibilityStatus => {
-    let score = 100;
-    if (areaM2 < 50) score -= 30;
-    else if (areaM2 < 75) score -= 15;
+    gwDepthM: number | null,
+    peakM3PerHr: number,
+    structure: string
+  ): string => {
+    let status: FeasibilityStatus;
 
-    if (annualMM < 400) score -= 30;
-    else if (annualMM < 800) score -= 10;
+    // No groundwater data → be conservative and only use peak runoff
+    if (gwDepthM == null) {
+      if (peakM3PerHr <= 54) {
+        status = 'Feasible with Mitigations';
+      } else {
+        status = 'Not Feasible / Redesign';
+      }
+    } else if (gwDepthM < 2) {
+      // Very shallow water table – recharge is risky
+      if (peakM3PerHr <= 25) {
+        status = 'Feasible with Mitigations';
+      } else {
+        status = 'Not Feasible / Redesign';
+      }
+    } else if (gwDepthM < 5) {
+      // Shallow – allow only low peak runoff
+      if (peakM3PerHr <= 30) {
+        status = 'Feasible with Mitigations';
+      } else {
+        status = 'Not Feasible / Redesign';
+      }
+    } else if (gwDepthM <= 25) {
+      // Ideal band for recharge
+      if (peakM3PerHr <= 54) {
+        status = 'Feasible';
+      } else if (peakM3PerHr <= 90) {
+        status = 'Feasible with Mitigations';
+      } else {
+        status = 'Not Feasible / Redesign';
+      }
+    } else if (gwDepthM <= 60) {
+      // Deep water table – shaft-type systems preferred
+      const hasShaft = /shaft/i.test(structure);
+      if (peakM3PerHr <= 54 && hasShaft) {
+        status = 'Feasible';
+      } else if (peakM3PerHr <= 90) {
+        status = 'Feasible with Mitigations';
+      } else {
+        status = 'Not Feasible / Redesign';
+      }
+    } else {
+      // Extremely deep → recharge impact negligible / not recommended
+      status = 'Not Feasible / Redesign';
+    }
 
-    if (slopePct > 20) score -= 25;
-    else if (slopePct > 10) score -= 10;
-
-    if (hydro === 'Hard Rock') score -= 10;
-    else if (hydro === 'Alluvium') score += 5;
-
-    if (peakLps > 15) score -= 10;
-
-    if (score >= 70) return 'Feasible';
-    if (score < 50) return 'Not Feasible / Redesign';
-    return 'Feasible with Mitigations';
+    if (status === 'Feasible') {
+      return `Feasible (${structure})`;
+    } else if (status === 'Feasible with Mitigations') {
+      return `Feasible with Mitigations (${structure})`;
+    }
+    return status;
   };
 
-  // ======= DIMENSIONING =======
-  const infiltrationRateMPerHr = (hydro: HydroSetting) => {
-    if (hydro === 'Alluvium') return 0.10; // 100 mm/hr
+  // Infiltration base by hydro
+  const baseInfiltrationRateMPerHr = (hydro: HydroSetting): number => {
+    if (hydro === 'Alluvium') return 0.1; // 100 mm/hr
     if (hydro === 'Hard Rock') return 0.02; // 20 mm/hr
     return 0.05; // 50 mm/hr
   };
 
-  const formatOneDecimal = (v: number) => (Math.round(v * 10) / 10).toFixed(1);
+  const soilInfiltrationFactor = (soil: SoilGroup): number => {
+    switch (soil) {
+      case 'Alluvial soils':
+        return 1.2;
+      case 'Red soils':
+        return 1.0;
+      case 'Laterite soils':
+        return 0.8;
+      case 'Black soils':
+        return 0.6;
+      default:
+        return 1.0;
+    }
+  };
+
+  const infiltrationRateMPerHr = (
+    hydro: HydroSetting,
+    soil: SoilGroup
+  ): number => {
+    const v =
+      baseInfiltrationRateMPerHr(hydro) * soilInfiltrationFactor(soil);
+    return clamp(v, 0.005, 0.2); // 5–200 mm/hr
+  };
 
   const computeRecommendedDimensions = (
     structure: string,
     hydro: HydroSetting,
-    Q_lps: number
+    soil: SoilGroup,
+    Q_m3s: number
   ): string => {
-    if (!Q_lps || Q_lps <= 0) return '—';
-    const Q_m3s = Q_lps / 1000;
+    if (!Q_m3s || Q_m3s <= 0) return '—';
+
+    // Required effective storage
     const V_eff = Q_m3s * DESIGN_RETENTION_S;
+    // Geometric volume considering void ratio
     const V_geom = V_eff / VOID_RATIO;
 
-    const k_mps = infiltrationRateMPerHr(hydro) / 3600;
+    const k_mps = infiltrationRateMPerHr(hydro, soil) / 3600;
 
-    // Pit
+    // Storage Tank
+    if (/storage tank/i.test(structure)) {
+      const storageVolM3 = V_geom;
+      return `Storage Tank: ${formatOneDecimal(storageVolM3)} m³ capacity`;
+    }
+
+    // Recharge Pit (no shaft)
     if (/pit/i.test(structure) && !/shaft/i.test(structure)) {
       const depth = clamp(PIT_DEPTH_M, 1.5, 2.5);
       let side = Math.sqrt(V_geom / depth);
       side = clamp(side, PIT_MIN_SIDE_M, PIT_MAX_SIDE_M);
 
       const area = side * side + 4 * side * depth;
-      let Q_inf = k_mps * area; // m3/s
+      let Q_inf = k_mps * area; // m³/s
       let n = 1;
       const target = 0.5 * Q_m3s;
       if (Q_inf < target && Q_inf > 0) {
         n = Math.ceil(target / Q_inf);
-        const sideEach = Math.sqrt((V_geom / n) / depth);
+        const sideEach = Math.sqrt(V_geom / n / depth);
         side = clamp(sideEach, PIT_MIN_SIDE_M, PIT_MAX_SIDE_M);
       }
       return n > 1
@@ -598,7 +815,19 @@ const Calculator: React.FC = () => {
           )} × ${formatOneDecimal(depth)} m`;
     }
 
-    // Trench
+    // Recharge Pit + Shaft
+    if (/pit.*shaft|shaft/i.test(structure)) {
+      const depthPit = clamp(PIT_DEPTH_M, 1.5, 2.5);
+      let sidePit = Math.sqrt(V_geom / depthPit);
+      sidePit = clamp(sidePit, 1.2, 2.0);
+      return `Recharge Pit: ${formatOneDecimal(sidePit)} × ${formatOneDecimal(
+        sidePit
+      )} × ${formatOneDecimal(depthPit)} m + Shaft: Ø${formatOneDecimal(
+        SHAFT_DIA_M
+      )} × ${formatOneDecimal(SHAFT_DEPTH_M)} m`;
+    }
+
+    // Trench (if ever needed as fallback)
     if (/trench/i.test(structure)) {
       const W = TRENCH_WIDTH_M;
       const D = TRENCH_DEPTH_M;
@@ -606,7 +835,8 @@ const Calculator: React.FC = () => {
       L = Math.max(L, TRENCH_MIN_LEN_M);
 
       const A_per_m = W + 2 * D;
-      const Q_inf_per_m = (infiltrationRateMPerHr(hydro) / 3600) * A_per_m;
+      const Q_inf_per_m =
+        (infiltrationRateMPerHr(hydro, soil) / 3600) * A_per_m;
       const target = 0.5 * Q_m3s;
       const L_needed = Q_inf_per_m > 0 ? target / Q_inf_per_m : L;
       L = Math.max(L, L_needed);
@@ -626,18 +856,10 @@ const Calculator: React.FC = () => {
           )} × ${formatOneDecimal(L)} m`;
     }
 
-    // Shaft + desilting pit
-    const depthPit = clamp(PIT_DEPTH_M, 1.5, 2.5);
-    let sidePit = Math.sqrt((V_geom) / depthPit);
-    sidePit = clamp(sidePit, 1.2, 2.0);
-    return `Recharge Shaft Ø${formatOneDecimal(SHAFT_DIA_M)} × ${formatOneDecimal(
-      SHAFT_DEPTH_M
-    )} m + Pit ${formatOneDecimal(sidePit)} × ${formatOneDecimal(
-      sidePit
-    )} × ${formatOneDecimal(depthPit)} m`;
+    return '—';
   };
 
-  // ======= MAIN CALC PIPELINE =======
+  // ======= MAIN CALC PIPELINE (NO TN/KA JSON – USE CONSTANTS) =======
   const calculateHydroMetrics = useCallback(
     async (areaM2: number, polygon: google.maps.Polygon) => {
       const centroid = getPolygonCentroid(polygon);
@@ -648,7 +870,7 @@ const Calculator: React.FC = () => {
 
       const { state, district } = await reverseGeocodeAdmin(lat, lon);
 
-      // 1) Slope
+      // 1️⃣ Slope
       let slopePct = await getSlopePercentGoogle(lat, lon);
       if (!slopePct || slopePct <= 0)
         slopePct = await getSlopePercentOpenMeteo(lat, lon);
@@ -656,18 +878,18 @@ const Calculator: React.FC = () => {
         slopePct = await getSlopePercentFallback(lat, lon);
       setSlopePercent(slopePct);
 
-      // 2) Rainfall
-      const rainMM = await getAnnualRainfallMM(lat, lon);
+      // 2️⃣ Rainfall (IMD)
+      const rainMM = getAnnualRainfallFromIMD(state);
       setAnnualRainMM(rainMM);
 
-      // 3) Aquifer (state % → fallback Macrostrat)
-      const dom = dominantAquiferFromState(state);
+      // 3️⃣ Aquifer (State-level → Macrostrat)
       let hydroSetting: HydroSetting = 'Mixed/Unknown';
       let aquiferLabel: string = 'Mixed/Unknown';
-      if (dom) {
-        aquiferLabel =
-          dom.percent != null ? `${dom.label} (${dom.percent}%)` : dom.label;
-        hydroSetting = hydroSettingFromAquiferLabel(dom.label);
+
+      const domAquifer = dominantAquiferFromState(state);
+      if (domAquifer) {
+        aquiferLabel = domAquifer.label;
+        hydroSetting = hydroSettingFromAquiferLabel(domAquifer.label);
       } else {
         const h = await getHydroInfoFromMacrostrat(lat, lon);
         aquiferLabel = h.principalAquifer;
@@ -675,76 +897,115 @@ const Calculator: React.FC = () => {
       }
       setPrincipalAquifer(aquiferLabel);
 
-      // 4) Groundwater Depth (pre-monsoon)
-      let gwDepth = await getGWDepthFromDataGov(state, district, 'Pre-monsoon');
+      // 3b️⃣ Soil type
+      const domSoil = dominantSoilFromState(state);
+      let soilLabel = 'Unknown';
+      let soilGroup: SoilGroup = 'Unknown';
+      if (domSoil) {
+        soilLabel =
+          domSoil.percent != null
+            ? `${domSoil.label} (${domSoil.percent}%)`
+            : domSoil.label;
+        soilGroup = soilGroupFromLabel(domSoil.label);
+      }
+      setSoilType(soilLabel);
+
+      // 4️⃣ Groundwater depth – ONLY from constants now
+      let gwDepth: number | null = getGWDepthFromData(state);
       let gwSrc = '';
       if (gwDepth != null) {
-        gwSrc = 'CGWB (median of wells)';
-      } else {
-        gwDepth = getGWDepthFromLookup(state, 'Pre-monsoon');
-        gwSrc = gwDepth != null ? 'CGWB State Avg' : '';
+        gwSrc = 'State average groundwater depth constants';
       }
       setGwDepthM(gwDepth);
       setGwDepthSource(gwSrc);
 
-      // 5) Harvestable volume
-      const C = getRunoffCoefficient(hydroSetting);
-      const harvestLiters = areaM2 * rainMM * C;
-      const harvestKL = harvestLiters / 1000;
-      setHarvestableKL(harvestKL);
+      // 5️⃣ Runoff coefficients
+      const C_dynamic = getRunoffCoefficient(hydroSetting, soilGroup);
+      const C_harvest = 0.25; // fixed
+      const ROOF_RUNOFF_COEFF = 0.9; // fixed
 
-      // 6) Peak runoff
+      // 6️⃣ Harvestable & roof runoff
+      const harvestKl = (areaM2 * rainMM * C_harvest) / 1000;
+      const roofKl = (areaM2 * rainMM * ROOF_RUNOFF_COEFF) / 1000;
+      setHarvestableKL(harvestKl);
+      setRoofRunoffKL(roofKl);
+
+      // 7️⃣ Peak runoff
       const I = estimateIntensity(rainMM);
-      const Q_lps = (C * I * areaM2) / 3600;
-      setPeakRunoffLps(Q_lps);
+      const Q_m3_per_hr = (C_dynamic * I * areaM2) / 1000;
+      const Q_m3_per_s = Q_m3_per_hr / 3600;
+      setPeakRunoffM3PerHr(Q_m3_per_hr);
 
-      // 7) Structure & Dimensions
-      const structure = chooseStructure(hydroSetting, areaM2, rainMM);
+      // 8️⃣ Structure + dimensions
+      const structure = chooseStructure(gwDepth);
       setRecommendedStructure(structure);
-      const dims = computeRecommendedDimensions(structure, hydroSetting, Q_lps);
+      const dims = computeRecommendedDimensions(
+        structure,
+        hydroSetting,
+        soilGroup,
+        Q_m3_per_s
+      );
       setRecommendedDims(dims);
 
-      // 8) Feasibility
-      const feas = computeFeasibilityStatus(
-        areaM2, rainMM, slopePct, hydroSetting, Q_lps
-      );
+      // 9️⃣ Feasibility – based on groundwater depth + peak runoff
+      const feas = computeFeasibilityStatus(gwDepth, Q_m3_per_hr, structure);
       setFeasibilityStatus(feas);
 
-      // 9) Save
+      // 🔟 Save to Firebase
       if (userId) {
         const payload = {
-          lat, lon, state, district,
+          lat,
+          lon,
+          state,
+          district,
           area_m2: areaM2,
           annual_rain_mm: rainMM,
-          harvestable_kl_yr: harvestKL,
-          peak_runoff_lps: Q_lps,
+          harvestable_kl_yr: harvestKl,
+          roof_runoff_kl_yr: roofKl,
+          runoff_coefficient_dynamic: C_dynamic,
+          runoff_coefficient_harvest: C_harvest,
+          peak_runoff_m3_per_hr: Q_m3_per_hr,
           slope_percent: slopePct,
           hydro_setting: hydroSetting,
           principal_aquifer: aquiferLabel,
+          soil_type: soilLabel,
+          soil_group: soilGroup,
           gw_depth_m_bgl: gwDepth,
           gw_depth_source: gwSrc,
           recommended_structure: structure,
           recommended_dimensions: dims,
           feasibility_status: feas,
-          timestamp: new Date().toISOString(),
+          timestamp: serverTimestamp(),
+          createdAt: Date.now(),
         };
         try {
-          const ref = collection(db, 'users', userId, 'varshabandhan_calculations');
+          const ref = collection(
+            db,
+            'users',
+            userId,
+            'varshabandhan_calculations'
+          );
           await addDoc(ref, payload);
           console.log('VarshaBandhan data saved.');
         } catch (e) {
           console.error('Save failed:', e);
-          alert('Failed to save your calculation. Please try again.');
+          alert(t('calculator.errors.saveCalculationFailed'));
         }
       }
     },
-    [userId]
+    [userId, t]
   );
 
   // ======= AREA + POLYGON LISTENERS =======
   const calculateArea = useCallback(
     async (polygon: google.maps.Polygon) => {
-      const area = google.maps.geometry.spherical.computeArea(polygon.getPath());
+      if (!google.maps.geometry || !google.maps.geometry.spherical) {
+        setAreaResult(0);
+        return;
+      }
+      const area = google.maps.geometry.spherical.computeArea(
+        polygon.getPath()
+      );
       setAreaResult(area);
       await calculateHydroMetrics(area, polygon);
     },
@@ -754,7 +1015,9 @@ const Calculator: React.FC = () => {
   const addPolygonListeners = useCallback(
     (polygon: google.maps.Polygon) => {
       polygon.getPath().addListener('set_at', () => calculateArea(polygon));
-      polygon.getPath().addListener('insert_at', () => calculateArea(polygon));
+      polygon.getPath().addListener('insert_at', () =>
+        calculateArea(polygon)
+      );
       polygon.addListener('dragend', () => calculateArea(polygon));
     },
     [calculateArea]
@@ -764,16 +1027,20 @@ const Calculator: React.FC = () => {
     async (latitude: number, longitude: number) => {
       if (!userId) return;
       try {
-        const locationData = { latitude, longitude, timestamp: new Date().toISOString() };
+        const locationData = {
+          latitude,
+          longitude,
+          timestamp: serverTimestamp(),
+        };
         const locationsRef = collection(db, 'users', userId, 'locations');
         await addDoc(locationsRef, locationData);
         console.log('Location saved.');
       } catch (error) {
         console.error('Error saving location data:', error);
-        alert('Failed to save your location. Please try again.');
+        alert(t('calculator.errors.saveLocationFailed'));
       }
     },
-    [userId]
+    [userId, t]
   );
 
   const onPolygonComplete = useCallback(
@@ -784,16 +1051,81 @@ const Calculator: React.FC = () => {
       addPolygonListeners(polygon);
       const centroid = getPolygonCentroid(polygon);
       if (centroid) saveLocationToFirebase(centroid.lat(), centroid.lng());
-      if (drawingManagerRef) drawingManagerRef.setDrawingMode(null);
+      // Exit drawing mode
+      setIsDrawing(false);
+      setDrawingPath([]);
     },
-    [selectedPolygon, calculateArea, addPolygonListeners, drawingManagerRef, saveLocationToFirebase]
+    [
+      selectedPolygon,
+      calculateArea,
+      addPolygonListeners,
+      saveLocationToFirebase,
+    ]
   );
+
+  // ======= CUSTOM POLYGON DRAWING (replacement for the deprecated DrawingManager) =======
+
+  // Start a fresh drawing: clear any existing polygon and begin collecting points
+  const startDrawing = useCallback(() => {
+    if (selectedPolygon) {
+      selectedPolygon.setMap(null);
+      setSelectedPolygon(null);
+    }
+    setDrawingPath([]);
+    setIsDrawing(true);
+  }, [selectedPolygon]);
+
+  // While drawing, each map click adds a vertex to the roof/rooftop outline
+  const handleMapClick = useCallback(
+    (e: google.maps.MapMouseEvent) => {
+      if (!isDrawing || !e.latLng) return;
+      const point = { lat: e.latLng.lat(), lng: e.latLng.lng() };
+      setDrawingPath((prev) => [...prev, point]);
+    },
+    [isDrawing]
+  );
+
+  // Remove the last placed vertex
+  const undoLastPoint = useCallback(() => {
+    setDrawingPath((prev) => prev.slice(0, -1));
+  }, []);
+
+  // Cancel drawing without creating a polygon
+  const cancelDrawing = useCallback(() => {
+    setIsDrawing(false);
+    setDrawingPath([]);
+  }, []);
+
+  // Finish drawing: build a real google.maps.Polygon and run the same
+  // completion logic the DrawingManager used to trigger (area, metrics,
+  // Firebase save, editable/draggable listeners).
+  const finishDrawing = useCallback(() => {
+    if (drawingPath.length < 3) {
+      alert(
+        'Please click at least 3 points on the map to outline your area.'
+      );
+      return;
+    }
+
+    const polygon = new google.maps.Polygon({
+      paths: drawingPath,
+      editable: true,
+      draggable: true,
+      fillColor: '#2196F3',
+      fillOpacity: 0.3,
+      strokeColor: '#0000ff',
+      strokeWeight: 3,
+    });
+
+    polygon.setMap(mapRef.current);
+    onPolygonComplete(polygon);
+  }, [drawingPath, onPolygonComplete]);
 
   // ======= GEOCODING =======
   const geocodeAddress = () => {
     const address = addressInputRef.current?.value;
     if (!address) {
-      alert('Please enter a location.');
+      alert(t('calculator.errors.noAddress'));
       return;
     }
     const geocoder = geocoderRef.current || new google.maps.Geocoder();
@@ -806,22 +1138,34 @@ const Calculator: React.FC = () => {
 
         if (mapRef.current) {
           mapRef.current.panTo(loc);
-          const currentZoom = mapRef.current.getZoom() || 2;
-          const targetZoom = 20;
-          smoothZoom(mapRef.current, targetZoom, currentZoom);
+          smoothZoom(mapRef.current, 19, 250); // smooth zoom in to level 19
         }
       } else {
-        alert('Geocode failed: ' + status);
+        alert(
+          t('calculator.errors.geocodeFailedWithStatus', {
+            status,
+          })
+        );
       }
     });
   };
 
-  const smoothZoom = (map: google.maps.Map, targetZoom: number, currentZoom: number) => {
-    if (currentZoom >= targetZoom) return;
-    google.maps.event.addListenerOnce(map, 'zoom_changed', () => {
-      smoothZoom(map, targetZoom, currentZoom + 1);
-    });
-    setTimeout(() => { map.setZoom(currentZoom); }, 80);
+  // Smooth gradual zoom helper
+  const smoothZoom = (
+    map: google.maps.Map,
+    targetZoom: number,
+    stepDelay = 300 // ms between zoom steps
+  ) => {
+    let currentZoom = map.getZoom() || 5;
+
+    const zoomIn = () => {
+      if (currentZoom >= targetZoom) return;
+      currentZoom++;
+      map.setZoom(currentZoom);
+      setTimeout(zoomIn, stepDelay);
+    };
+
+    zoomIn();
   };
 
   // Fullscreen resize fix
@@ -844,39 +1188,45 @@ const Calculator: React.FC = () => {
     };
   }, [markerPosition]);
 
-  if (loadError) return <div>Error loading Google Maps</div>;
-  if (!isLoaded) return <div>Loading Map...</div>;
+  if (loadError) return <div>{t('calculator.map.errorLoading')}</div>;
+  if (!isLoaded) return <div>{t('calculator.map.loading')}</div>;
 
   const handleCalculateClick = () => {
     setErrorMessage('');
     if (!markerPosition && !selectedPolygon) {
-      setErrorMessage('Please enter your location and draw your roof area on the map.');
+      setErrorMessage(t('calculator.errors.noLocationOrPolygon'));
       return;
     }
     if (areaResult === 0) {
-      setErrorMessage('Please draw your roof area on the map to perform calculations.');
+      setErrorMessage(t('calculator.errors.noAreaDrawn'));
       return;
     }
-    navigate('/energy-estimation');
+    navigate('/rwh-eligibility');
   };
 
-  // ======= Simple, user-friendly tooltip texts =======
+  const handleReportClick = () => {
+    navigate('/rwh-eligibility');
+  };
+
+  // ======= Tooltip texts via i18n =======
   const TT = {
-    area: 'Area of the roof you drew on the map.',
-    rain: 'Typical amount of rain your location gets in a year.',
-    slope: 'How steep the ground is near your roof.',
-    runoff: 'Fastest flow of rainwater off your roof during a heavy shower.',
-    harvest: 'Total water you can collect in a year.',
-    aquifer: 'Main underground water-bearing layer in this area.',
-    gwdepth: 'About how deep the water table is below the ground.',
-    structure: 'Best type of recharge system for your site.',
-    dims: 'Suggested size or count to safely handle the rain.',
-    feas: 'Quick check: is rainwater recharge practical here?',
+    area: t('calculator.tooltips.area'),
+    rain: t('calculator.tooltips.rain'),
+    slope: t('calculator.tooltips.slope'),
+    runoff: t('calculator.tooltips.runoff'),
+    harvest: t('calculator.tooltips.harvest'),
+    roofRunoff: t('calculator.tooltips.roofRunoff'),
+    aquifer: t('calculator.tooltips.aquifer'),
+    soilType: t('calculator.tooltips.soilType'),
+    gwdepth: t('calculator.tooltips.gwDepth'),
+    structure: t('calculator.tooltips.structure'),
+    dims: t('calculator.tooltips.dims'),
+    feas: t('calculator.tooltips.feasibility'),
   } as const;
 
   return (
     <div className="calculator-page">
-      {/* Tooltip + hover animations (local only, keeps your theme) */}
+      {/* Tooltip + hover animations */}
       <style>{`
         @keyframes tooltip-pop {
           0% { opacity: 0; transform: translate(-50%, -6px) scale(0.96); }
@@ -931,15 +1281,17 @@ const Calculator: React.FC = () => {
       {/* Hero */}
       <section className="calculator-hero-section">
         <div className="calculator-container calculator-animate-fade-in-up">
-          <h1 className="calculator-hero-title">Recharge Your World</h1>
+          <h1 className="calculator-hero-title">
+            {t('calculator.hero.title')}
+          </h1>
           <p className="calculator-hero-subtitle">
-            Assess roof catchment, fetch rainfall & terrain data, and estimate recharge potential with VarshaBandhan.
+            {t('calculator.hero.subtitle')}
           </p>
         </div>
         <div className="calculator-hero-image-container calculator-animate-fade-in-up calculator-delay-300">
           <img
             src="/images/solar-panel-hero.jpg"
-            alt="Rooftop"
+            alt={t('calculator.hero.imageAlt')}
             className="calculator-hero-image"
           />
         </div>
@@ -948,7 +1300,7 @@ const Calculator: React.FC = () => {
             <input
               ref={addressInputRef}
               type="text"
-              placeholder="Enter your location"
+              placeholder={t('calculator.hero.searchPlaceholder')}
               className="calculator-search-input"
             />
             <button
@@ -956,13 +1308,23 @@ const Calculator: React.FC = () => {
               className="calculator-search-button"
               onClick={geocodeAddress}
             >
-              Calculate
+              {t('calculator.hero.searchButton')}
             </button>
           </div>
         </div>
         <div className="calculator-chevron-container calculator-animate-fade-in calculator-delay-1000">
-          <svg className="calculator-chevron-icon calculator-animate-bounce" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path d="M6 9l6 6 6-6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+          <svg
+            className="calculator-chevron-icon calculator-animate-bounce"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M6 9l6 6 6-6"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
           </svg>
         </div>
       </section>
@@ -970,22 +1332,105 @@ const Calculator: React.FC = () => {
       {/* Map */}
       <section className="calculator-map-section">
         <div className="calculator-map-container">
-          <h2 className="calculator-section-title">Visualize Your Roof & Catchment</h2>
+          <h2 className="calculator-section-title">
+            {t('calculator.sections.map.title')}
+          </h2>
           <div className="calculator-map-wrapper">
+            {/* Drawing controls (replacement for the deprecated DrawingManager toolbar) */}
+            <div className="calculator-draw-controls">
+              {!isDrawing ? (
+                <button
+                  type="button"
+                  className="calculator-draw-btn"
+                  onClick={startDrawing}
+                >
+                  ✏️ {t('calculator.map.draw', { defaultValue: 'Draw Area' })}
+                </button>
+              ) : (
+                <>
+                  <span className="calculator-draw-hint">
+                    {t('calculator.map.drawHint', {
+                      defaultValue: 'Click on the map to add points',
+                    })}{' '}
+                    ({drawingPath.length})
+                  </span>
+                  <button
+                    type="button"
+                    className="calculator-draw-btn"
+                    onClick={finishDrawing}
+                  >
+                    ✅ {t('calculator.map.finish', { defaultValue: 'Finish' })}
+                  </button>
+                  <button
+                    type="button"
+                    className="calculator-draw-btn"
+                    onClick={undoLastPoint}
+                  >
+                    ↩️ {t('calculator.map.undo', { defaultValue: 'Undo' })}
+                  </button>
+                  <button
+                    type="button"
+                    className="calculator-draw-btn calculator-draw-btn-cancel"
+                    onClick={cancelDrawing}
+                  >
+                    ✖ {t('calculator.map.cancel', { defaultValue: 'Cancel' })}
+                  </button>
+                </>
+              )}
+            </div>
+
             <GoogleMap
               id="map"
               mapContainerClassName="calculator-map"
               center={mapCenter}
-              zoom={5}
+              zoom={4} // zoomed-out view, onLoad will reset to 7.5 for TN
               onLoad={onMapLoad}
+              onClick={handleMapClick}
               options={mapOptions}
             >
               {markerPosition && <Marker position={markerPosition} />}
-              <DrawingManager
-                onLoad={(dm) => setDrawingManagerRef(dm)}
-                onPolygonComplete={onPolygonComplete}
-                options={drawingManagerOptions}
-              />
+
+              {/* Live drawing preview (replaces the deprecated DrawingManager) */}
+              {isDrawing && drawingPath.length > 0 && (
+                <>
+                  <Polyline
+                    path={drawingPath}
+                    options={{
+                      strokeColor: '#0000ff',
+                      strokeWeight: 3,
+                      clickable: false,
+                    }}
+                  />
+                  {drawingPath.length >= 3 && (
+                    <Polygon
+                      paths={drawingPath}
+                      options={{
+                        fillColor: '#2196F3',
+                        fillOpacity: 0.2,
+                        strokeOpacity: 0,
+                        clickable: false,
+                      }}
+                    />
+                  )}
+                  {drawingPath.map((pt, i) => (
+                    <Marker
+                      key={i}
+                      position={pt}
+                      options={{
+                        clickable: false,
+                        icon: {
+                          path: window.google.maps.SymbolPath.CIRCLE,
+                          scale: 5,
+                          fillColor: '#ffffff',
+                          fillOpacity: 1,
+                          strokeColor: '#0000ff',
+                          strokeWeight: 2,
+                        },
+                      }}
+                    />
+                  ))}
+                </>
+              )}
             </GoogleMap>
           </div>
         </div>
@@ -994,16 +1439,21 @@ const Calculator: React.FC = () => {
       {/* Results */}
       <section className="calculator-results-section">
         <div className="calculator-results-container">
-          <h2 className="calculator-section-title">Your Rainwater Snapshot</h2>
+          <h2 className="calculator-section-title">
+            {t('calculator.sections.results.title')}
+          </h2>
 
-          {/* Order: Area → Rainfall → Slope → Peak Runoff → Harvest → Aquifer → GW Depth → Structure → Dimensions → Feasibility */}
           <div className="calculator-cards-grid">
             {/* 1) Area */}
             <div className="calculator-card" data-tooltip={TT.area}>
               <div className="calculator-card-content">
                 <AreaIcon className="calculator-card-icon" />
-                <h3 className="calculator-card-title">Roof Area</h3>
-                <p className="calculator-card-value">{areaResult.toFixed(2)} m²</p>
+                <h3 className="calculator-card-title">
+                  {t('calculator.cards.area.title')}
+                </h3>
+                <p className="calculator-card-value">
+                  {areaResult.toFixed(2)} m²
+                </p>
               </div>
             </div>
 
@@ -1011,7 +1461,9 @@ const Calculator: React.FC = () => {
             <div className="calculator-card" data-tooltip={TT.rain}>
               <div className="calculator-card-content">
                 <SunIcon className="calculator-card-icon" />
-                <h3 className="calculator-card-title">Annual Rainfall</h3>
+                <h3 className="calculator-card-title">
+                  {t('calculator.cards.rain.title')}
+                </h3>
                 <p className="calculator-card-value">
                   {annualRainMM > 0 ? annualRainMM.toFixed(0) : '—'} mm/yr
                 </p>
@@ -1022,20 +1474,27 @@ const Calculator: React.FC = () => {
             <div className="calculator-card" data-tooltip={TT.slope}>
               <div className="calculator-card-content">
                 <Slope className="calculator-card-icon" />
-                <h3 className="calculator-card-title">Slope (DEM)</h3>
+                <h3 className="calculator-card-title">
+                  {t('calculator.cards.slope.title')}
+                </h3>
                 <p className="calculator-card-value">
                   {slopePercent > 0 ? slopePercent.toFixed(1) : '—'} %
                 </p>
               </div>
             </div>
 
-            {/* 4) Peak Runoff */}
+            {/* 4) Peak Runoff (m³/hr) */}
             <div className="calculator-card" data-tooltip={TT.runoff}>
               <div className="calculator-card-content">
                 <Runoff className="calculator-card-icon" />
-                <h3 className="calculator-card-title">Peak Runoff (Rational)</h3>
+                <h3 className="calculator-card-title">
+                  {t('calculator.cards.runoff.title')}
+                </h3>
                 <p className="calculator-card-value">
-                  {peakRunoffLps > 0 ? peakRunoffLps.toFixed(2) : '—'} L/s
+                  {peakRunoffM3PerHr > 0
+                    ? peakRunoffM3PerHr.toFixed(2)
+                    : '—'}{' '}
+                  m³/hr
                 </p>
               </div>
             </div>
@@ -1044,57 +1503,97 @@ const Calculator: React.FC = () => {
             <div className="calculator-card" data-tooltip={TT.harvest}>
               <div className="calculator-card-content">
                 <Harvest className="calculator-card-icon" />
-                <h3 className="calculator-card-title">Harvestable Volume</h3>
+                <h3 className="calculator-card-title">
+                  {t('calculator.cards.harvest.title')}
+                </h3>
                 <p className="calculator-card-value">
                   {harvestableKL > 0 ? harvestableKL.toFixed(1) : '—'} kL/yr
                 </p>
               </div>
             </div>
 
-            {/* 6) Principal Aquifer */}
+            {/* 6) Roof Runoff */}
+            <div className="calculator-card" data-tooltip={TT.roofRunoff}>
+              <div className="calculator-card-content">
+                <Runoff className="calculator-card-icon" />
+                <h3 className="calculator-card-title">
+                  {t('calculator.cards.roofRunoff.title')}
+                </h3>
+                <p className="calculator-card-value">
+                  {roofRunoffKL > 0 ? roofRunoffKL.toFixed(1) : '—'} kL/yr
+                </p>
+              </div>
+            </div>
+
+            {/* 7) Principal Aquifer */}
             <div className="calculator-card" data-tooltip={TT.aquifer}>
               <div className="calculator-card-content">
                 <Aquifer className="calculator-card-icon" />
-                <h3 className="calculator-card-title">Principal Aquifer</h3>
+                <h3 className="calculator-card-title">
+                  {t('calculator.cards.aquifer.title')}
+                </h3>
                 <p className="calculator-card-value">{principalAquifer}</p>
               </div>
             </div>
 
-            {/* 7) Depth to Groundwater */}
+            {/* 8) Dominant Soil Type */}
+            <div className="calculator-card" data-tooltip={TT.soilType}>
+              <div className="calculator-card-content">
+                <Ground className="calculator-card-icon" />
+                <h3 className="calculator-card-title">
+                  {t('calculator.cards.soilType.title')}
+                </h3>
+                <p className="calculator-card-value">{soilType}</p>
+              </div>
+            </div>
+
+            {/* 9) Depth to Groundwater */}
             <div className="calculator-card" data-tooltip={TT.gwdepth}>
               <div className="calculator-card-content">
                 <Ground className="calculator-card-icon" />
-                <h3 className="calculator-card-title">Depth to Groundwater</h3>
+                <h3 className="calculator-card-title">
+                  {t('calculator.cards.gwDepth.title')}
+                </h3>
                 <p className="calculator-card-value">
                   {gwDepthM != null ? `${gwDepthM.toFixed(1)} m bgl` : '—'}
                 </p>
               </div>
             </div>
 
-            {/* 8) Recommended Structure */}
+            {/* 10) Recommended Structure */}
             <div className="calculator-card" data-tooltip={TT.structure}>
               <div className="calculator-card-content">
                 <Structure className="calculator-card-icon" />
-                <h3 className="calculator-card-title">Recommended Structure</h3>
-                <p className="calculator-card-value">{recommendedStructure}</p>
+                <h3 className="calculator-card-title">
+                  {t('calculator.cards.structure.title')}
+                </h3>
+                <p className="calculator-card-value">
+                  {recommendedStructure}
+                </p>
               </div>
             </div>
 
-            {/* 9) Recommended Dimensions */}
+            {/* 11) Recommended Dimensions */}
             <div className="calculator-card" data-tooltip={TT.dims}>
               <div className="calculator-card-content">
                 <FaRulerCombined className="calculator-card-icon" />
-                <h3 className="calculator-card-title">Recommended Dimensions</h3>
+                <h3 className="calculator-card-title">
+                  {t('calculator.cards.dims.title')}
+                </h3>
                 <p className="calculator-card-value">{recommendedDims}</p>
               </div>
             </div>
 
-            {/* 10) Feasibility */}
+            {/* 12) Feasibility */}
             <div className="calculator-card" data-tooltip={TT.feas}>
               <div className="calculator-card-content">
                 <Feas className="calculator-card-icon" />
-                <h3 className="calculator-card-title">Feasibility</h3>
-                <p className="calculator-card-value">{feasibilityStatus}</p>
+                <h3 className="calculator-card-title">
+                  {t('calculator.cards.feasibility.title')}
+                </h3>
+                <p className="calculator-card-value">
+                  {feasibilityStatus}
+                </p>
               </div>
             </div>
           </div>
@@ -1102,7 +1601,23 @@ const Calculator: React.FC = () => {
       </section>
 
       {/* Next Steps */}
-  
+      <section className="calculator-next-section">
+        <div className="calculator-results-container">
+          {errorMessage && (
+            <p className="calculator-error-message">{errorMessage}</p>
+          )}
+
+          <div className="calculator-next-buttons">
+  <button
+    className="calculator-next-button primary"
+    onClick={handleCalculateClick}
+  >
+    {t('calculator.next.viewReportCta')}
+  </button>
+</div>
+
+        </div>
+      </section>
     </div>
   );
 };

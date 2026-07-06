@@ -6,10 +6,10 @@ import Footer from './components/Footer/Footer';
 import ProtectedRoute from './components/ProtectedRoute/ProtectedRoute';
 import { AuthProvider } from './components/context/AuthContext';
 import Loading from './components/Loading/Loading';
+import "./i18n"
 import './App.css';
 
 // Import the TidioChatbot component
-import TidioChatbot from './components/TidioChatbot/TidioChatbot';
 
 // Lazy-loaded components
 const Welcome = lazy(() => import('./components/Welcome/Welcome'));
@@ -22,9 +22,9 @@ const Signup = lazy(() => import('./components/Signup/Signup'));
 const Dashboard = lazy(() => import('./components/Dashboard/Dashboard'));
 const LoggedInHome = lazy(() => import('./components/LoggedInHome/LoggedInHome'));
 const Calculator = lazy(() => import('./components/Calculator/Calculator'));
-const ConsumptionCalculator = lazy(() => import('./components/ConsumptionCalculator/ConsumptionCalculator'));
 const Report = lazy(() => import('./components/Report/Report'));
 const Vendor = lazy(() => import('./components/Vendor/Vendor'));
+const RwhEligibility = lazy(() => import('./components/RwhEligibility/RwhEligibility'));
 
 function PublicHomePage() {
   return (
@@ -45,7 +45,6 @@ export default function App() {
         <Header />
 
         {/* Include the TidioChatbot component */}
-        <TidioChatbot />
 
         <main>
           <Suspense fallback={<Loading />}>
@@ -73,18 +72,18 @@ export default function App() {
                 }
               />
               <Route
+                  path="/rwh-eligibility"
+                  element={
+                  <ProtectedRoute>
+                    <RwhEligibility />
+                    </ProtectedRoute>
+                    }
+                    />
+              <Route
                 path="/calculator"
                 element={
                   <ProtectedRoute>
                     <Calculator />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/energy-estimation"
-                element={
-                  <ProtectedRoute>
-                    <ConsumptionCalculator />
                   </ProtectedRoute>
                 }
               />

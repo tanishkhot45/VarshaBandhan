@@ -1,14 +1,19 @@
 // src/components/CallToAction/CallToAction.tsx
 import React from 'react';
 import './CallToAction.css';
+import { useTranslation } from 'react-i18next';
 
-const CallToAction = () => {
+const CallToAction: React.FC = () => {
+  const { t } = useTranslation();
+
   return (
     <section className="cta">
-      <h2>Ready to Recharge with Varsha Bandhan?</h2>
-      <p>Check your site’s feasibility and generate a DPR tailored to your roof and location.</p>
+      <h2>{t('callToActionSection.title')}</h2>
+      <p>{t('callToActionSection.description')}</p>
       <a href="/calculator">
-        <button className="cta-button">Generate My DPR</button>
+        <button className="cta-button">
+          {t('callToActionSection.button')}
+        </button>
       </a>
     </section>
   );

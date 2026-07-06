@@ -129,6 +129,109 @@
   }
 }
 
+.harvesting-types {
+  background: #fff; /* light grey so white cards stand out */
+  padding: 4rem 0 3.5rem;
+}
+
+.harvesting-subtitle {
+  font-size: 1.05rem;
+  color: #666;
+  max-width: 640px;
+  margin: 0 auto 2.75rem;
+  text-align: center;
+  line-height: 1.6;
+}
+
+/* Two wide cards on desktop, stack on mobile */
+.harvesting-grid {
+  max-width: 1100px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2.25rem;
+}
+
+@media (max-width: 900px) {
+  .harvesting-grid {
+    grid-template-columns: 1fr;
+    gap: 1.75rem;
+  }
+}
+
+.harvesting-card {
+  background: #f5f5f7; /* pure white for contrast */
+  border-radius: 18px;
+  padding: 2.25rem 2.5rem;
+
+  /* cleaner, more “floating” shadow */
+  box-shadow:
+    0 10px 15px rgba(15, 23, 42, 0.06),
+    0 25px 40px rgba(15, 23, 42, 0.06);
+
+border: 1px solid rgba(15, 23, 42, 0.04); /* subtle edge so cards don’t merge */
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+
+.harvesting-emoji {
+  font-size: 2.4rem;
+  margin-bottom: 0.4rem;
+}
+
+.harvesting-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin-bottom: 0.2rem;
+  text-align: center;
+}
+
+/* Clamp text width inside the card */
+.harvesting-content {
+  max-width: 520px;
+  width: 100%;
+}
+
+.harvesting-summary {
+  font-size: 0.98rem;
+  color: #555;
+  line-height: 1.6;
+  margin-bottom: 0.75rem;
+  text-align: left;
+}
+
+.harvesting-list {
+  margin: 0;
+  padding-left: 1.2rem;
+  font-size: 0.95rem;
+  color: #444;
+  line-height: 1.6;
+  text-align: left;
+  list-style-position: outside;
+}
+
+.harvesting-list li + li {
+  margin-top: 0.35rem;
+}
+
+@media (max-width: 768px) {
+  .harvesting-card {
+    padding: 1.75rem 1.5rem;
+  }
+
+  .harvesting-title {
+    font-size: 1.3rem;
+  }
+
+  .harvesting-subtitle {
+    font-size: 1rem;
+  }
+}
+
+
 .features {
   background: #f5f5f7;
   padding: 4rem 0;
@@ -167,7 +270,7 @@
 }
 
 .journey-section {
-  background: #fff;
+  background: #f5f5f7;
   padding: 4rem 0;
   text-align: center;
 }
@@ -191,7 +294,7 @@
 }
 
 .journey-card {
-  background: #f5f5f7;
+  background: #fff;
   border-radius: 12px;
   padding: 2rem;
   box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
@@ -236,35 +339,37 @@
     font-size: 0.95rem;
   }
 }
-
+/* FINAL CTA SECTION */
 .cta {
-  background: linear-gradient(to right, #4285f4, #34a853);
-  color: white;
+  width: 100%;
+  background: linear-gradient(90deg, #e0f2fe 0%, #dcfce7 100%);
+  padding: 6rem 0;
+}
+
+.cta .container {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.cta-banner {
   text-align: center;
-  padding: 4rem 1.5rem;
 }
 
 .cta-title {
-  font-size: 2.5rem;
-  font-weight: bold;
-  margin-bottom: 1rem;
-}
-
-.cta-description {
-  font-size: 1.5rem;
+  font-size: 2.2rem;
+  font-weight: 700;
   margin-bottom: 2rem;
+  color: #0f172a;
 }
 
 .cta .btn-primary {
-  background-color: white;
-  color: #4285f4;
-}
-
-.section-title {
-  margin-bottom: 3rem;
+  background-color: #2563eb;
+  color: #ffffff;
+  border: none;
 }
 
 .cta .btn-primary:hover {
-  background-color: #e0e0e0;
-  transform: scale(1.05);
+  background-color: #1d4ed8;
+  transform: translateY(-1px);
 }
+

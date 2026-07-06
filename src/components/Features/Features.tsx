@@ -1,40 +1,38 @@
 // src/components/Features/Features.tsx
 import React from 'react';
 import './Features.css';
+import { useTranslation } from 'react-i18next';
 
-const Features = () => {
+const Features: React.FC = () => {
+  const { t } = useTranslation();
+
   const features = [
-  {
-    title: 'User Input Parameters',
-    description:
-      'Enter site details like address, roof type, open space, and existing borewell status to assess feasibility.',
-    icon: '🏠',
-  },
-  {
-    title: 'Auto-Fetched Data',
-    description:
-      'Seamlessly fetch rainfall normals, aquifer type, groundwater depth, soil class, and slope from government datasets.',
-    icon: '🌧️',
-  },
-  {
-    title: 'DPR & Recommendations',
-    description:
-      'Get a detailed Decision Project Report with harvestable volume, structure type, BoQ, cost estimate, subsidies, and payback.',
-    icon: '📑',
-  },
-  {
-    title: 'Vendor & AMC Network',
-    description:
-      'Connect with trusted local vendors, budget bands, and AMC support for long-term sustainability.',
-    icon: '🤝',
-  },
-];
-
+    {
+      title: t('featuresPage.cards.userInput.title'),
+      description: t('featuresPage.cards.userInput.description'),
+      icon: '🏠',
+    },
+    {
+      title: t('featuresPage.cards.autoFetched.title'),
+      description: t('featuresPage.cards.autoFetched.description'),
+      icon: '🌧️',
+    },
+    {
+      title: t('featuresPage.cards.dpr.title'),
+      description: t('featuresPage.cards.dpr.description'),
+      icon: '📑',
+    },
+    {
+      title: t('featuresPage.cards.vendorNetwork.title'),
+      description: t('featuresPage.cards.vendorNetwork.description'),
+      icon: '🤝',
+    },
+  ];
 
   return (
     <section id="features" className="features">
       <div className="features-container">
-        <h2>Our Features</h2>
+        <h2>{t('featuresPage.title')}</h2>
         <div className="feature-grid">
           {features.map((feature, index) => (
             <div key={index} className="feature-card">

@@ -1,966 +1,1874 @@
-import React, { useRef, useState, useEffect } from "react";
+import type React from "react"
+import { useEffect, useState, useMemo, useRef } from "react"
+import "./Report.css"
+import { useNavigate } from "react-router-dom"
+import { Droplet, AlertTriangle } from "lucide-react"
+import jsPDF from "jspdf"
+import html2canvas from "html2canvas"
+import { useTranslation } from "react-i18next"
+
+// Auth
+import { auth, db } from "../../firebase"
+import { useAuthState } from "react-firebase-hooks/auth"
+
+// Firestore
+import { collection, getDocs, query, orderBy, limit } from "firebase/firestore"
+
+// Charts – Recharts
 import {
-  ArrowRight,
-  Download,
-  Zap,
-  Sun,
-  Home,
-  PiggyBank,
-  Layers,
-  IndianRupee,
-  HandCoins,
-  Clock,
-  FileText,
-  Lightbulb,
-  Wallet,
-  ChartCandlestick,
-  BadgeIndianRupee,
-  Compass,
-  Battery,
-  Sunrise,
-  Ruler,
-  Leaf,
-} from "lucide-react";
-import {
-  Bar,
-  BarChart,
   ResponsiveContainer,
+  BarChart,
+  Bar,
   XAxis,
   YAxis,
-  Tooltip,
-} from "recharts";
-import { useNavigate } from "react-router-dom";
-import "./Report.css";
-import jsPDF from "jspdf";
-import html2canvas from "html2canvas";
+  CartesianGrid,
+  Tooltip as RechartsTooltip,
+  Legend,
+  AreaChart,
+  Area,
+} from "recharts"
 
-// Policy & fact related imports
-import axios from "axios";
-import { solarPolicySummaries } from "../../data/solarPolicySummaries";
+/* ---------- Types ---------- */
 
-// Firebase imports
-import { auth, db } from "../../firebase";
-import { useAuthState } from "react-firebase-hooks/auth";
-import {
-  collection,
-  query,
-  orderBy,
-  limit,
-  getDocs,
-} from "firebase/firestore";
+type EligibilityCategory =
+  | "rechargePossible"
+  | "storageOnly"
+  | "notRecommended"
 
-interface TooltipProps {
-  active?: boolean;
-  payload?: any;
-  label?: string;
+interface EligibilityFormData {
+  locationContext: string
+  rechargeLegallyAllowed: string
+  roofSurface: string
+  roofUse: string
+  okNonPotableUse: string
+  openGroundSpace: string
+  storageTankSpace: string
+  septicProximity: string
+  sewerOnLine: string
+  mainGoal: string
+  roofMaterial: string // 🔹 added to match combined Calculator
+
+  // Demand & finance
+  numPeople?: string
+  avgWaterDemand?: string
+  primaryWaterSource?: string
+  harvestUsePercent?: string
 }
 
-interface SolarPolicySummary {
-  region: string;
-  latitude: number;
-  longitude: number;
-  netMeteringPolicy: string;
-  fact: string;
+interface EligibilityDoc extends EligibilityFormData {
+  eligibilityCategory: EligibilityCategory
+  timestamp: any
+  createdAt?: number
 }
 
-const reverseGeocode = async (
-  latitude: number,
-  longitude: number
-): Promise<{ state?: string; country?: string }> => {
-  try {
-    const response = await axios.get(`https://nominatim.openstreetmap.org/reverse`, {
-      params: {
-        format: "jsonv2",
-        lat: latitude,
-        lon: longitude,
-      },
-      headers: {
-        "Accept-Language": "en",
-        "User-Agent": "YourAppName/1.0",
-      },
-    });
+interface VarshaBandhanCalculation {
+  lat: number
+  lon: number
+  state: string | null
+  district: string | null
+  area_m2: number
+  annual_rain_mm: number
+  harvestable_kl_yr: number
+  // Optional – older versions may have this
+  roof_runoff_kl_yr?: number
+  // Different versions may have either of these:
+  peak_runoff_lps?: number
+  peak_runoff_m3_per_hr?: number
+  slope_percent: number
+  hydro_setting: string
+  principal_aquifer: string
 
-    const address = response.data.address;
-    const state = address?.state;
-    const country = address?.country;
+  // 🔹 new optional fields from combined Calculator
+  soil_type?: string
+  soil_group?: string
+  runoff_coefficient_dynamic?: number
+  runoff_coefficient_harvest?: number
 
-    return { state, country };
-  } catch (error) {
-    console.error("Reverse geocoding failed:", error);
-    return {};
+  gw_depth_m_bgl: number | null
+  gw_depth_source: string
+  recommended_structure: string
+  recommended_dimensions?: string // 🔹 now stored from Calculator
+  feasibility_status: string
+  timestamp: any
+  createdAt?: number
+}
+
+type TFunction = (key: string, options?: any) => string
+
+/* ---------- Simple helpers ---------- */
+
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
+
+const formatINR = (value: number | null | undefined) => {
+  if (value == null || !isFinite(value)) return "—"
+  return `₹${Math.round(value).toLocaleString("en-IN")}`
+}
+
+const eligibilityLabel = (cat: EligibilityCategory | undefined) => {
+  switch (cat) {
+    case "rechargePossible":
+      return "Recharge & Storage Possible"
+    case "storageOnly":
+      return "Storage Only"
+    case "notRecommended":
+      return "Not Recommended"
+    default:
+      return "Not Assessed"
   }
-};
+}
 
-function findClosestPolicyRegion(
-  latitude: number,
-  longitude: number
-): SolarPolicySummary | null {
-  let closestRegion: SolarPolicySummary | null = null;
-  let minDistance = Infinity;
+const feasibilityChipColor = (feas: string | undefined) => {
+  if (!feas) return "neutral"
+  if (feas.startsWith("Feasible (")) return "good"
+  if (feas.startsWith("Feasible with Mitigations")) return "warning"
+  if (feas === "Feasible") return "good"
+  if (feas === "Feasible with Mitigations") return "warning"
+  return "bad"
+}
 
-  solarPolicySummaries.forEach((policy) => {
-    const dist = Math.sqrt(
-      Math.pow(policy.latitude - latitude, 2) +
-        Math.pow(policy.longitude - longitude, 2)
-    );
-    if (dist < minDistance) {
-      minDistance = dist;
-      closestRegion = policy;
+/* ---------- Pretty mappers (short labels) ---------- */
+
+const prettyLocationContext = (value: string) => {
+  switch (value) {
+    case "denseUrban":
+      return "Dense urban, limited open space"
+    case "urban":
+      return "Urban area, moderate open space"
+    case "periRural":
+      return "Peri-urban / rural, ample open space"
+    case "rural":
+      return "Rural area"
+    default:
+      return value
+  }
+}
+
+const prettyRechargeLegallyAllowed = (value: string) => {
+  switch (value) {
+    case "yes":
+      return "Recharge permitted"
+    case "no":
+      return "Recharge not permitted"
+    case "notSure":
+      return "Permission not known"
+    default:
+      return value
+  }
+}
+
+const prettyRoofSurface = (value: string) => {
+  switch (value) {
+    case "plainPaint":
+      return "Standard painted RCC/tiles"
+    case "waterproofing":
+      return "Cool or waterproofed roof"
+    case "bitumenChemical":
+      return "Bitumen / chemical-coated roof"
+    default:
+      return value
+  }
+}
+
+const prettyRoofUse = (value: string) => {
+  switch (value) {
+    case "residential":
+      return "Residential roof use"
+    case "parking":
+      return "Parking / vehicle movement"
+    case "industrial":
+      return "Industrial or heavy-use roof"
+    default:
+      return value
+  }
+}
+
+const prettyRoofMaterial = (value: string) => {
+  switch (value) {
+    case "metal":
+      return "Metal / sheet roof"
+    case "tiles":
+      return "Tiled / sloping roof"
+    case "flat":
+      return "Flat RCC / slab roof"
+    case "thatched":
+      return "Thatched / natural roof"
+    case "other":
+      return "Other material"
+    default:
+      return value
+  }
+}
+
+const prettyOkNonPotableUse = (value: string) => {
+  switch (value) {
+    case "yes":
+      return "Non-potable use acceptable"
+    case "no":
+      return "Drinking-quality expected"
+    default:
+      return value
+  }
+}
+
+const prettyOpenGroundSpace = (value: string) => {
+  switch (value) {
+    case "none":
+      return "No open unpaved ground"
+    case "verySmall":
+      return "Very limited area (<1 × 1 m)"
+    case "small":
+      return "Space for one ~1 × 1 m pit"
+    case "comfortable":
+      return "Comfortable garden / setback area"
+    default:
+      return value
+  }
+}
+
+const prettyStorageTankSpace = (value: string) => {
+  switch (value) {
+    case "none":
+      return "No tank / sump space"
+    case "smallDrums":
+      return "Space only for small drums"
+    case "oneThousand":
+      return "Space for one ~1000 L tank"
+    case "twoThousandPlus":
+      return "Space for multiple / large tanks"
+    default:
+      return value
+  }
+}
+
+const prettySepticProximity = (value: string) => {
+  switch (value) {
+    case "noSeptic":
+      return "No septic / soak pit on plot"
+    case "within3":
+      return "Within 3 m of proposed structure"
+    case "threeToTen":
+      return "3–10 m from proposed structure"
+    case "greaterTen":
+      return ">10 m from proposed structure"
+    case "unknown":
+      return "Distance not known"
+    default:
+      return value
+  }
+}
+
+const prettySewerOnLine = (value: string) => {
+  switch (value) {
+    case "no":
+      return "No sewer / drain on recharge line"
+    case "yes":
+      return "Sewer / open drain on recharge line"
+    case "notSure":
+      return "Condition not known"
+    default:
+      return value
+  }
+}
+
+const prettyMainGoal = (value: string) => {
+  switch (value) {
+    case "storageOnly":
+      return "Storage only"
+    case "rechargeOnly":
+      return "Recharge only"
+    case "both":
+      return "Combined storage and recharge"
+    default:
+      return value
+  }
+}
+
+const prettyPrimaryWaterSource = (value: string | undefined) => {
+  switch (value) {
+    case "piped":
+      return "Piped / municipal supply"
+    case "borewell":
+      return "Borewell / tube well"
+    case "tanker":
+      return "Tanker-supplied water"
+    case "mixed":
+      return "Mixed (piped + tanker / borewell)"
+    default:
+      return value || "—"
+  }
+}
+
+/* ---------- Overall decisions ---------- */
+
+const overallDecisionText = (
+  eligibility: EligibilityDoc | null,
+  calc: VarshaBandhanCalculation | null
+) => {
+  if (!eligibility && !calc) {
+    return "Complete the eligibility check and mapping to see a full report."
+  }
+
+  const eligCat = eligibility?.eligibilityCategory
+  const feas = calc?.feasibility_status
+
+  if (eligCat === "rechargePossible" && feas === "Feasible") {
+    return "Your site is suitable for both groundwater recharge and storage-based rainwater harvesting."
+  }
+  if (eligCat === "rechargePossible" && feas === "Feasible with Mitigations") {
+    return "Recharge is generally possible, but the site will need some design mitigations (for example, careful siting, additional filtration, or staged structures)."
+  }
+  if (eligCat === "storageOnly") {
+    if (feas === "Feasible" || feas === "Feasible with Mitigations") {
+      return "Recharge is restricted or not advised, but storage-based rainwater harvesting (tanks/sumps) is still feasible."
     }
-  });
+    return "Based on your answers, only limited storage is advisable and recharge structures should be avoided."
+  }
+  if (eligCat === "notRecommended") {
+    return "Given your constraints (space, safety, or legal restrictions), rainwater harvesting is currently not recommended without major changes."
+  }
 
-  return closestRegion;
-}
-
-function findRegionByStateName(stateName: string): SolarPolicySummary | null {
-  if (!stateName) return null;
-
-  const normalizedState = stateName.toLowerCase();
-
-  for (const policy of solarPolicySummaries) {
-    const normalizedRegion = policy.region.toLowerCase();
-    if (
-      normalizedRegion.includes(normalizedState) ||
-      normalizedState.includes(normalizedRegion)
-    ) {
-      return policy;
+  if (calc) {
+    if (feas === "Feasible") {
+      return "Hydrologically, the site looks feasible for rainwater harvesting. Please complete the eligibility questionnaire to confirm practical constraints."
+    }
+    if (feas === "Feasible with Mitigations") {
+      return "Hydrologically, the site may work with mitigations. Complete the eligibility questionnaire to check legal/safety conditions."
+    }
+    if (feas === "Not Feasible / Redesign") {
+      return "Based on rainfall, slope and runoff, the current roof/plot configuration is not ideal. Consider redesigning roof drainage or selecting a different catchment."
     }
   }
 
-  return null;
+  return "More information is required to provide a clear recommendation."
 }
 
-const CustomTooltip: React.FC<TooltipProps> = ({ active, payload, label }) => {
-  if (active && payload && payload.length) {
-    return (
-      <div className="report-tooltip">
-        <p className="report-tooltip-label">{label}</p>
-        {payload.map((entry: any, index: number) => (
-          <p
-            key={index}
-            className="report-tooltip-item"
-            style={{ color: entry.fill }}
-          >
-            {entry.name}: {entry.value} kWh
-          </p>
-        ))}
-      </div>
-    );
+/* ---------- Detailed summary (single paragraph) ---------- */
+
+const overallDetailedSummary = (
+  eligibility: EligibilityDoc | null,
+  calc: VarshaBandhanCalculation | null
+): string | null => {
+  if (!eligibility && !calc) return null
+
+  const parts: string[] = []
+
+  if (eligibility) {
+    const goal = prettyMainGoal(eligibility.mainGoal)
+    const context = prettyLocationContext(eligibility.locationContext)
+    const rechargePerm = prettyRechargeLegallyAllowed(
+      eligibility.rechargeLegallyAllowed
+    )
+    const openSpace = prettyOpenGroundSpace(eligibility.openGroundSpace)
+    const tankSpace = prettyStorageTankSpace(eligibility.storageTankSpace)
+
+    parts.push(
+      `You indicated that the site is in a “${context}” setting and your primary objective is “${goal}”.`
+    )
+
+    parts.push(
+      `Recharge permission is currently recorded as “${rechargePerm}”, with open ground described as “${openSpace}” and storage tank space as “${tankSpace}”.`
+    )
+
+    const septic = prettySepticProximity(eligibility.septicProximity)
+    const sewer = prettySewerOnLine(eligibility.sewerOnLine)
+    parts.push(
+      `Sanitation constraints include septic/soak pit distance described as “${septic}” and sewer or drain along the recharge line as “${sewer}”.`
+    )
   }
-  return null;
-};
 
-function getOrientationFromAzimuth(azimuth: number): string {
-  if ((azimuth >= 315 && azimuth <= 360) || (azimuth >= 0 && azimuth < 45)) {
-    return "North";
-  } else if (azimuth >= 45 && azimuth < 135) {
-    return "East";
-  } else if (azimuth >= 135 && azimuth < 225) {
-    return "South";
-  } else if (azimuth >= 225 && azimuth < 315) {
-    return "West";
+  if (calc) {
+    parts.push(
+      `Hydrologically, the mapped roof area is ${calc.area_m2.toFixed(
+        1
+      )} m² with an annual rainfall of about ${calc.annual_rain_mm.toFixed(
+        0
+      )} mm, giving an estimated harvestable yield of ${calc.harvestable_kl_yr.toFixed(
+        1
+      )} kL per year.`
+    )
+
+    if (calc.peak_runoff_lps != null || calc.peak_runoff_m3_per_hr != null) {
+      const peakLps =
+        calc.peak_runoff_lps ??
+        (calc.peak_runoff_m3_per_hr != null
+          ? (calc.peak_runoff_m3_per_hr * 3600) / 1000
+          : null)
+      if (peakLps != null) {
+        parts.push(
+          `Peak runoff from the catchment is approximately ${peakLps.toFixed(
+            2
+          )} L/s, which guides the sizing of conveyance and recharge structures.`
+        )
+      }
+    }
+
+    parts.push(
+      `The site lies in a “${calc.hydro_setting}” hydrogeological setting with principal aquifer “${calc.principal_aquifer}”.`
+    )
+
+    if (calc.gw_depth_m_bgl != null) {
+      parts.push(
+        `Groundwater depth is estimated at about ${calc.gw_depth_m_bgl.toFixed(
+          1
+        )} m below ground level (${calc.gw_depth_source}).`
+      )
+    }
+
+    parts.push(
+      `Given these conditions, the recommended structure type is “${calc.recommended_structure}”.`
+    )
   }
-  return "Unknown";
+
+  return parts.join(" ")
 }
 
-interface MetricCardProps {
-  title: string;
-  icon: React.ReactNode;
-  metrics: Array<{
-    label: string;
-    value: string;
-  }>;
-  dataDescription: string;
+/* ---------- FINANCE ---------- */
+
+const FINANCE_CONSTANTS = {
+  rechargePitLow: 15000,
+  rechargePitHigh: 40000,
+  rechargeTrenchLow: 60000,
+  rechargeTrenchHigh: 120000,
+  rechargeShaftLow: 80000,
+  rechargeShaftHigh: 200000,
+  tankCostPerKLLow: 4000,
+  tankCostPerKLHigh: 8000,
+  pipedWaterPerKLLow: 20,
+  pipedWaterPerKLLHigh: 40,
+  tankerWaterPerKLLow: 100,
+  tankerWaterPerKLLHigh: 200,
 }
 
-const MetricCard: React.FC<MetricCardProps> = ({ title, icon, metrics, dataDescription }) => {
-  return (
-    <div
-      className="report-metric-card"
-      data-description={dataDescription}
-    >
-      <div className="report-metric-card-header">
-        <h3 className="report-metric-title">
-          {icon}
-          {title}
-        </h3>
-      </div>
-      <div className="report-metric-content">
-        {metrics.map((metric, index) => (
-          <div key={index} className="report-metric-item">
-            <span className="report-metric-label">{metric.label}</span>
-            <span className="report-metric-value">{metric.value}</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-};
-
-interface CarbonFootprintReductionProps {
-  reduction: number; // in tons
+interface FinanceEstimate {
+  capexLow: number
+  capexHigh: number
+  annualSavingsLow: number
+  annualSavingsHigh: number
+  paybackBestYears: number | null
+  paybackConservativeYears: number | null
+  demandCoveragePercent: number | null
+  notes: string
 }
 
-const CarbonFootprintReduction: React.FC<CarbonFootprintReductionProps> = ({
-  reduction,
-}) => {
-  const maxReduction = 10; 
-  const percentage = Math.min((reduction / maxReduction) * 100, 100);
+const computeFinanceEstimate = (
+  eligibility: EligibilityDoc | null,
+  calc: VarshaBandhanCalculation | null,
+  t: TFunction
+): FinanceEstimate | null => {
+  if (!calc) return null
 
-  return (
-    <div className="report-carbon-reduction">
-      <div className="report-carbon-header">
-        <span className="report-carbon-text">
-          {reduction.toFixed(2)} tons CO₂/year
-        </span>
-        <span className="report-carbon-percentage">
-          {percentage.toFixed(0)}%
-        </span>
-      </div>
-      <div className="report-carbon-progress">
-        <div
-          className="report-carbon-progress-bar"
-          style={{ width: `${percentage}%` }}
-        ></div>
-      </div>
-    </div>
-  );
-};
+  const {
+    rechargePitLow,
+    rechargePitHigh,
+    rechargeTrenchLow,
+    rechargeTrenchHigh,
+    rechargeShaftLow,
+    rechargeShaftHigh,
+    tankCostPerKLLow,
+    tankCostPerKLHigh,
+    pipedWaterPerKLLow,
+    pipedWaterPerKLLHigh,
+    tankerWaterPerKLLow,
+    tankerWaterPerKLLHigh,
+  } = FINANCE_CONSTANTS
 
-interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: "default" | "outline";
-  size?: "sm" | "md" | "lg";
+  // --- 1. Demand & usable harvest from eligibility ---
+  const numPeople = eligibility?.numPeople ? Number(eligibility.numPeople) : 0
+  const perPerson = eligibility?.avgWaterDemand
+    ? Number(eligibility.avgWaterDemand)
+    : 0
+  const harvestUsePct = eligibility?.harvestUsePercent
+    ? Number(eligibility.harvestUsePercent)
+    : 100
+
+  const harvestUseFraction = clamp01(harvestUsePct / 100)
+
+  const dailyDemandL = numPeople > 0 && perPerson > 0 ? numPeople * perPerson : 0
+  const annualDemandKL =
+    dailyDemandL > 0 ? (dailyDemandL * 365) / 1000 : null
+
+  const theoreticalHarvestKL = calc.harvestable_kl_yr * harvestUseFraction
+  const usableKL =
+    annualDemandKL != null
+      ? Math.min(theoreticalHarvestKL, annualDemandKL)
+      : theoreticalHarvestKL
+
+  const demandCoveragePercent =
+    annualDemandKL && annualDemandKL > 0
+      ? (usableKL / annualDemandKL) * 100
+      : null
+
+  // --- 2. CAPEX based on structures & tank size ---
+  let rechargeCapexLow = 0
+  let rechargeCapexHigh = 0
+
+  const struct = (calc.recommended_structure || "").toLowerCase()
+
+  if (struct.includes("pit") && !struct.includes("shaft")) {
+    rechargeCapexLow = rechargePitLow
+    rechargeCapexHigh = rechargePitHigh
+  } else if (struct.includes("trench")) {
+    rechargeCapexLow = rechargeTrenchLow
+    rechargeCapexHigh = rechargeTrenchHigh
+  } else if (struct.includes("shaft") || struct.includes("borewell")) {
+    rechargeCapexLow = rechargeShaftLow
+    rechargeCapexHigh = rechargeShaftHigh
+  }
+
+  // tank size ~10% of usable harvest, capped 2–25 kL
+  const targetStorageKL = Math.max(2, Math.min(usableKL * 0.1 || 0, 25))
+
+  const storageCapexLow = targetStorageKL * tankCostPerKLLow
+  const storageCapexHigh = targetStorageKL * tankCostPerKLHigh
+
+  const eligCat = eligibility?.eligibilityCategory
+
+  let capexLow = storageCapexLow
+  let capexHigh = storageCapexHigh
+
+  if (eligCat === "rechargePossible") {
+    capexLow += rechargeCapexLow
+    capexHigh += rechargeCapexHigh
+  }
+
+  // --- 3. Value of each kL depending on source of water ---
+  let valuePerKLLow: number
+  let valuePerKLHigh: number
+
+  switch (eligibility?.primaryWaterSource) {
+    case "piped":
+      valuePerKLLow = pipedWaterPerKLLow
+      valuePerKLHigh = pipedWaterPerKLLHigh
+      break
+    case "tanker":
+      valuePerKLLow = tankerWaterPerKLLow
+      valuePerKLHigh = tankerWaterPerKLLHigh
+      break
+    case "borewell":
+      valuePerKLLow = pipedWaterPerKLLow * 0.25
+      valuePerKLHigh = pipedWaterPerKLLHigh * 0.25
+      break
+    case "mixed":
+      valuePerKLLow = (pipedWaterPerKLLow + tankerWaterPerKLLow) / 2
+      valuePerKLHigh = (pipedWaterPerKLLHigh + tankerWaterPerKLLHigh) / 2
+      break
+    default:
+      valuePerKLLow = (pipedWaterPerKLLow + tankerWaterPerKLLow) / 2
+      valuePerKLHigh = (pipedWaterPerKLLHigh + tankerWaterPerKLLHigh) / 2
+  }
+
+  const annualSavingsLow = usableKL * valuePerKLLow
+  const annualSavingsHigh = usableKL * valuePerKLHigh
+
+  const paybackBestYears =
+    annualSavingsHigh > 0 ? capexLow / annualSavingsHigh : null
+  const paybackConservativeYears =
+    annualSavingsLow > 0 ? capexHigh / annualSavingsLow : null
+
+  const notes = t("report.finance.notes")
+
+  return {
+    capexLow,
+    capexHigh,
+    annualSavingsLow,
+    annualSavingsHigh,
+    paybackBestYears,
+    paybackConservativeYears,
+    demandCoveragePercent,
+    notes,
+  }
 }
 
-const Button: React.FC<ButtonProps> = ({
-  variant = "default",
-  size = "md",
-  children,
-  className = "",
-  ...props
-}) => {
-  const baseClasses = "report-button base-button";
-  const variantClasses =
-    variant === "outline" ? "report-button-outline" : "report-button-default";
-  const sizeClasses =
-    size === "sm"
-      ? "report-button-sm"
-      : size === "lg"
-      ? "report-button-lg"
-      : "report-button-md";
+/* ---------- Monthly water-balance (for Recharts) ---------- */
 
-  return (
-    <button
-      className={`${baseClasses} ${variantClasses} ${sizeClasses} ${className}`}
-      {...props}
-    >
-      {children}
-    </button>
-  );
-};
+const MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+const MONTH_KEYS = [
+  "jan",
+  "feb",
+  "mar",
+  "apr",
+  "may",
+  "jun",
+  "jul",
+  "aug",
+  "sep",
+  "oct",
+  "nov",
+  "dec",
+]
 
-interface CardProps extends React.HTMLAttributes<HTMLDivElement> {}
+// simple India-style rainfall distribution (sums to 1)
+const MONTH_RAINFALL_FRACTIONS = [
+  0.02, // Jan
+  0.02, // Feb
+  0.03, // Mar
+  0.05, // Apr
+  0.08, // May
+  0.11, // Jun
+  0.18, // Jul
+  0.2, // Aug
+  0.15, // Sep
+  0.09, // Oct
+  0.05, // Nov
+  0.02, // Dec
+]
 
-const Card: React.FC<CardProps> = ({ children, className = "", ...props }) => {
-  return (
-    <div className={`report-card ${className}`} {...props}>
-      {children}
-    </div>
-  );
-};
-
-interface ConsumptionData {
-  monthlyBill: number;
-  occupants: number;
-  area: number; 
-  consumptionFromBill: number; 
-  tariffRate: number; 
-  timestamp: any;
+interface MonthlyBalanceRow {
+  monthKey: string
+  monthLabel: string
+  availableKL: number
+  demandKL: number
+  deficitKL: number
 }
 
-interface SolarData {
-  area: number; 
-  irradiance: number; 
-  capacity: number; 
-  dailyEnergy: number; 
-  tiltAngle: number; 
-  sunPosition: {
-    azimuth: number;
-    elevation: number;
-  };
-  timestamp: any;
+interface TankLevelRow {
+  monthKey: string
+  monthLabel: string
+  tankFillPercent: number
 }
 
-interface PanelType {
-  name: string;
-  efficiency: number; // %
-  areaPer500W: number; 
-  costPer500WUnit: number;
-  vendor: string;
-  rating: number; // out of 5
+interface WaterBalanceResult {
+  monthly: MonthlyBalanceRow[]
+  tank: TankLevelRow[]
+  annualDemandKL: number | null
+  effectiveUsedKL: number | null
+  tankCapacityKL: number | null
+  demandCoveragePercent: number | null
 }
+
+const computeWaterBalance = (
+  eligibility: EligibilityDoc | null,
+  calc: VarshaBandhanCalculation | null,
+  t: TFunction
+): WaterBalanceResult | null => {
+  if (!calc) return null
+
+  const numPeople = eligibility?.numPeople ? Number(eligibility.numPeople) : 0
+  const perPerson = eligibility?.avgWaterDemand
+    ? Number(eligibility.avgWaterDemand)
+    : 0
+  const harvestUsePct = eligibility?.harvestUsePercent
+    ? Number(eligibility.harvestUsePercent)
+    : 100
+
+  const harvestUseFraction = clamp01(harvestUsePct / 100)
+
+  // Demand side
+  const dailyDemandL =
+    numPeople > 0 && perPerson > 0 ? numPeople * perPerson : 0
+  const annualDemandKL =
+    dailyDemandL > 0 ? (dailyDemandL * 365) / 1000 : null
+
+  // Supply side – aligned with finance logic
+  const theoreticalHarvestKL = calc.harvestable_kl_yr * harvestUseFraction
+  const usableKL =
+    annualDemandKL != null
+      ? Math.min(theoreticalHarvestKL, annualDemandKL)
+      : theoreticalHarvestKL
+
+  // Tank sizing aligned with usable harvest
+  const tankCapacityKL = Math.max(2, Math.min(usableKL * 0.1, 25))
+
+  const monthly: MonthlyBalanceRow[] = []
+  const tank: TankLevelRow[] = []
+
+  let tankLevelKL = 0
+
+  for (let i = 0; i < 12; i++) {
+    const frac = MONTH_RAINFALL_FRACTIONS[i]
+    const monthKey = MONTH_KEYS[i]
+    const monthLabel = t(`report.monthShort.${monthKey}`)
+
+    const monthHarvestKL = usableKL * frac
+    const monthDemandKL =
+      dailyDemandL > 0 ? (dailyDemandL * MONTH_DAYS[i]) / 1000 : 0
+    const deficitKL = monthHarvestKL - monthDemandKL
+
+    // Tank simulation – SamSamWater-style
+    tankLevelKL = Math.min(tankCapacityKL, tankLevelKL + monthHarvestKL)
+    const suppliedFromTank = Math.min(tankLevelKL, monthDemandKL)
+    tankLevelKL -= suppliedFromTank
+    const tankFillPercent =
+      tankCapacityKL > 0 ? (tankLevelKL / tankCapacityKL) * 100 : 0
+
+    monthly.push({
+      monthKey,
+      monthLabel,
+      availableKL: monthHarvestKL,
+      demandKL: monthDemandKL,
+      deficitKL,
+    })
+
+    tank.push({
+      monthKey,
+      monthLabel,
+      tankFillPercent,
+    })
+  }
+
+  const demandCoveragePercent =
+    annualDemandKL && annualDemandKL > 0
+      ? (usableKL / annualDemandKL) * 100
+      : null
+
+  return {
+    monthly,
+    tank,
+    annualDemandKL,
+    effectiveUsedKL: usableKL,
+    tankCapacityKL,
+    demandCoveragePercent,
+  }
+}
+
+/* ---------- Dynamic dimensions from calculation ---------- */
+
+const computeDesignVolumeM3 = (
+  calc: VarshaBandhanCalculation,
+  eligibility: EligibilityDoc | null
+): number => {
+  const harvestUsePct = eligibility?.harvestUsePercent
+    ? Number(eligibility.harvestUsePercent)
+    : 100
+  const harvestUseFraction = clamp01(harvestUsePct / 100)
+
+  // Annual harvest used (1 kL ≈ 1 m³)
+  const annualHarvestUsedM3 = calc.harvestable_kl_yr * harvestUseFraction
+
+  // From peak runoff: V = Q * t, with 20 minute design storm
+  const peakLps =
+    calc.peak_runoff_lps ??
+    (calc.peak_runoff_m3_per_hr != null
+      ? (calc.peak_runoff_m3_per_hr * 3600) / 1000
+      : null)
+
+  const volumeFromPeakM3 =
+    peakLps != null ? Math.max((peakLps * 1200) / 1000, 3) : 0 // ≥ 3 m³
+
+  // From annual harvest: design for ~10% of annual usable harvest
+  const volumeFromHarvestM3 = annualHarvestUsedM3 * 0.1
+
+  const raw = Math.max(volumeFromPeakM3, volumeFromHarvestM3)
+
+  // Clamp to a sensible range (2–80 m³)
+  return Math.max(2, Math.min(raw, 80))
+}
+
+const computeRecommendedDimensions = (
+  calc: VarshaBandhanCalculation | null,
+  eligibility: EligibilityDoc | null
+): string => {
+  if (!calc) return "—"
+
+  const struct = (calc.recommended_structure || "").toLowerCase()
+  const designVolM3 = computeDesignVolumeM3(calc, eligibility)
+
+  // PIT: square pit with depth 2.5 m
+  if (struct.includes("pit") && !struct.includes("shaft")) {
+    const targetDepth = 2.5
+    const baseArea = designVolM3 / targetDepth
+    const side = Math.max(1, Math.sqrt(baseArea)) // at least 1 m
+
+    return `${side.toFixed(1)} m × ${side.toFixed(
+      1
+    )} m × ${targetDepth.toFixed(
+      1
+    )} m (L×B×D, ≈${designVolM3.toFixed(1)} m³)`
+  }
+
+  // TRENCH: 1 m wide, 1.8 m deep, adjust length
+  if (struct.includes("trench")) {
+    const width = 1.0
+    const depth = 1.8
+    const length = Math.max(3, designVolM3 / (width * depth))
+
+    return `${length.toFixed(1)} m × ${width.toFixed(
+      1
+    )} m × ${depth.toFixed(
+      1
+    )} m (L×B×D, ≈${designVolM3.toFixed(1)} m³)`
+  }
+
+  // SHAFT / BOREWELL: 1.0 m dia shaft
+  if (struct.includes("shaft") || struct.includes("borewell")) {
+    const dia = 1.0
+    const area = Math.PI * (dia / 2) ** 2
+    const depth = Math.max(8, Math.min(30, designVolM3 / area))
+
+    return `${dia.toFixed(1)} m dia × ${depth.toFixed(
+      1
+    )} m depth (≈${designVolM3.toFixed(1)} m³)`
+  }
+
+  // Fallback: just express volume
+  return `Design storage ≈ ${designVolM3.toFixed(1)} m³`
+}
+
+/* ----------------- COMPONENT ----------------- */
 
 const Report: React.FC = () => {
-  const reportRef = useRef<HTMLDivElement>(null);
-  const navigate = useNavigate();
+  const { t } = useTranslation()
+  const [user, userLoading, userError] = useAuthState(auth)
+  const userId = user ? user.uid : null
 
-  const [user, loadingAuth, errorAuth] = useAuthState(auth);
-  const userId = user ? user.uid : null;
+  const [eligibility, setEligibility] = useState<EligibilityDoc | null>(null)
+  const [calc, setCalc] = useState<VarshaBandhanCalculation | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [downloading, setDownloading] = useState(false)
 
-  const [consumptionData, setConsumptionData] =
-    useState<ConsumptionData | null>(null);
-  const [solarData, setSolarData] = useState<SolarData | null>(null);
-
-  const [usableRoofSpace, setUsableRoofSpace] = useState<number>(0);
-  const [yearlyUsage, setYearlyUsage] = useState<number>(0);
-  const [annualProductionValue, setAnnualProductionValue] = useState<number>(0);
-  const [requiredSystemSize, setRequiredSystemSize] = useState<number>(0);
-  const [annualSavings, setAnnualSavings] = useState<number>(0);
-  const [totalSavings, setTotalSavings] = useState<number>(0);
-  const [roofAreaRequired, setRoofAreaRequired] = useState<number>(0);
-  const [co2Reduction, setCo2Reduction] = useState<number>(0);
-  const [energyChartData, setEnergyChartData] = useState<any[]>([]);
-  const [numberOfUnits500W, setNumberOfUnits500W] = useState<number>(0);
-
-  // Cost variables
-  const [totalSystemCost, setTotalSystemCost] = useState<number>(0);  // Base panel cost (no GST)
-  const [gstAmount, setGstAmount] = useState<number>(0);
-  const [totalCostWithGST, setTotalCostWithGST] = useState<number>(0);
-  const [subsidy, setSubsidy] = useState<number>(0);
-  const [costAfterSubsidy, setCostAfterSubsidy] = useState<number>(0);
-  const [paybackPeriod, setPaybackPeriod] = useState<number>(0);
-
-  const LIFETIME_YEARS = 25;
-  const COVERAGE_RATIO = 0.8;
-  const CO2_EMISSIONS_PER_KWH = 0.92;
-  const GST_RATE = 0.12; // 12% GST
-
-  // First Vendor (Victor Solar)
-  const panelOptionsVictor: PanelType[] = [
-    {
-      name: "Monocrystalline",
-      efficiency: 20,
-      areaPer500W: 2.5,
-      costPer500WUnit: 20000,
-      vendor: "Victor Solar",
-      rating: 4
-    },
-    {
-      name: "Polycrystalline",
-      efficiency: 16,
-      areaPer500W: 3.1,
-      costPer500WUnit: 17500,
-      vendor: "Victor Solar",
-      rating: 5
-    },
-    {
-      name: "Thin-Film",
-      efficiency: 14,
-      areaPer500W: 3.8,
-      costPer500WUnit: 15000,
-      vendor: "Victor Solar",
-      rating: 3
-    },
-  ];
-
-  // Second Vendor (PR Solar) - slightly different efficiencies/costs
-  const panelOptionsPR: PanelType[] = [
-    {
-      name: "Monocrystalline",
-      efficiency: 21,
-      areaPer500W: 2.4,
-      costPer500WUnit: 22000,
-      vendor: "PR Solar",
-      rating: 5
-    },
-    {
-      name: "Polycrystalline",
-      efficiency: 17,
-      areaPer500W: 3.0,
-      costPer500WUnit: 19000,
-      vendor: "PR Solar",
-      rating: 4
-    },
-    {
-      name: "Thin-Film",
-      efficiency: 15,
-      areaPer500W: 3.7,
-      costPer500WUnit: 16500,
-      vendor: "PR Solar",
-      rating: 4
-    },
-  ];
-
-  const [selectedPanel, setSelectedPanelType] = useState<PanelType | null>(
-    panelOptionsVictor[0]
-  );
-
-  const [userLocation, setUserLocation] = useState<{
-    latitude: number;
-    longitude: number;
-  } | null>(null);
-  const [closestRegion, setClosestRegion] = useState<SolarPolicySummary | null>(null);
+  const navigate = useNavigate()
+  const reportRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
-    const fetchDBData = async () => {
-      if (!userId) return;
+    window.scrollTo(0, 0)
+  }, [])
+
+  useEffect(() => {
+    const fetchData = async () => {
+      if (!userId) {
+        setLoading(false)
+        return
+      }
+      setLoading(true)
+      setError(null)
 
       try {
-        const consumptionRef = collection(db, "users", userId, "consumptionData");
-        const cq = query(consumptionRef, orderBy("timestamp", "desc"), limit(1));
-        const consumptionSnap = await getDocs(cq);
-        if (!consumptionSnap.empty) {
-          const latestConsumption = consumptionSnap.docs[0].data() as ConsumptionData;
-          setConsumptionData(latestConsumption);
+        const eligRef = collection(db, "users", userId, "rwhEligibility")
+        const eligSnap = await getDocs(
+          query(eligRef, orderBy("createdAt", "desc"), limit(1))
+        )
+        if (!eligSnap.empty) {
+          setEligibility(eligSnap.docs[0].data() as EligibilityDoc)
+        } else {
+          setEligibility(null)
         }
 
-        const calculationsRef = collection(db, "users", userId, "calculations");
-        const sq = query(calculationsRef, orderBy("timestamp", "desc"), limit(1));
-        const solarSnap = await getDocs(sq);
-        if (!solarSnap.empty) {
-          const docData = solarSnap.docs[0].data();
-          if ("capacity" in docData && "dailyEnergy" in docData && "area" in docData) {
-            setSolarData(docData as SolarData);
-          }
+        const calcRef = collection(
+          db,
+          "users",
+          userId,
+          "varshabandhan_calculations"
+        )
+        const calcSnap = await getDocs(
+          query(calcRef, orderBy("createdAt", "desc"), limit(1))
+        )
+        if (!calcSnap.empty) {
+          setCalc(calcSnap.docs[0].data() as VarshaBandhanCalculation)
+        } else {
+          setCalc(null)
         }
-
-        const locationsRef = collection(db, "users", userId, "locations");
-        const lq = query(locationsRef, orderBy("timestamp", "desc"), limit(1));
-        const locationSnap = await getDocs(lq);
-        if (!locationSnap.empty) {
-          const latestLocation = locationSnap.docs[0].data();
-          const { latitude, longitude } = latestLocation;
-          if (latitude && longitude) {
-            setUserLocation({ latitude, longitude });
-          }
-        }
-      } catch (error) {
-        console.error("Error fetching data:", error);
+      } catch (e) {
+        console.error("Error loading report:", e)
+        setError(t("report.loadError"))
+      } finally {
+        setLoading(false)
       }
-    };
-    fetchDBData();
-  }, [userId]);
-
-  useEffect(() => {
-    if (consumptionData && solarData) {
-      const monthlyUsage = consumptionData.consumptionFromBill;
-      const yearlyUsageCalc = monthlyUsage * 12;
-      setYearlyUsage(yearlyUsageCalc);
-
-      const totalRoofSpace = solarData.area;
-      const usableRoof = totalRoofSpace * COVERAGE_RATIO;
-      setUsableRoofSpace(usableRoof);
-
-      calculateAllMetrics(yearlyUsageCalc);
     }
-  }, [consumptionData, solarData, selectedPanel]);
 
-  useEffect(() => {
-    const fetchPolicyRegion = async () => {
-      if (userLocation && solarData) {
-        const { state } = await reverseGeocode(userLocation.latitude, userLocation.longitude);
-        let region = state ? findRegionByStateName(state) : null;
-        if (!region) {
-          region = findClosestPolicyRegion(userLocation.latitude, userLocation.longitude);
-        }
-        if (region) {
-          setClosestRegion(region);
-        }
+    if (!userLoading && !userError) {
+      fetchData()
+    }
+  }, [userId, userLoading, userError, t])
+
+  const decisionText = useMemo(
+    () => overallDecisionText(eligibility, calc),
+    [eligibility, calc]
+  )
+
+  const detailedSummary = useMemo(
+    () => overallDetailedSummary(eligibility, calc),
+    [eligibility, calc]
+  )
+
+  const financeEstimate = useMemo(
+    () => computeFinanceEstimate(eligibility, calc, t),
+    [eligibility, calc, t]
+  )
+
+  const waterBalance = useMemo(
+    () => computeWaterBalance(eligibility, calc, t),
+    [eligibility, calc, t]
+  )
+
+  const dynamicRecommendedDimensions = useMemo(
+    () =>
+      calc?.recommended_dimensions &&
+      calc.recommended_dimensions.trim().length > 0
+        ? calc.recommended_dimensions
+        : computeRecommendedDimensions(calc, eligibility),
+    [calc, eligibility]
+  )
+
+  const isRuralContext =
+    eligibility &&
+    (eligibility.locationContext === "periRural" ||
+      eligibility.locationContext === "rural")
+
+  // Aquifer vs GW depth warning
+  const aquiferWarning = useMemo(() => {
+    if (!calc || calc.gw_depth_m_bgl == null || !calc.principal_aquifer)
+      return null
+
+    // Try to pull a number out of the aquifer string if present
+    const match = calc.principal_aquifer.match(/(\d+(\.\d+)?)/)
+    if (!match) return null
+
+    const aquiferValue = Number(match[1])
+    const gwDepth = calc.gw_depth_m_bgl
+    if (!isFinite(aquiferValue) || !isFinite(gwDepth)) return null
+
+    if (aquiferValue > gwDepth) {
+      return t("report.warnings.aquiferDeeperThanGW")
+    }
+    return null
+  }, [calc, t])
+
+  const handleDownloadReport = async () => {
+    if (!reportRef.current || (!eligibility && !calc)) return
+
+    try {
+      setDownloading(true)
+      const reportElement = reportRef.current
+      reportElement.classList.add("report-exporting")
+
+      const canvas = await html2canvas(reportElement, {
+        scale: 2,
+        useCORS: true,
+        scrollY: -window.scrollY, // make sure we capture from top
+      })
+
+      const imgData = canvas.toDataURL("image/png")
+
+      const pdf = new jsPDF("p", "mm", "a4")
+      const pageWidth = pdf.internal.pageSize.getWidth()
+      const pageHeight = pdf.internal.pageSize.getHeight()
+
+      // Scale canvas image to full page width
+      const imgWidth = pageWidth
+      const imgHeight = (canvas.height * imgWidth) / canvas.width
+
+      let heightLeft = imgHeight
+      let position = 0
+
+      // First page
+      pdf.addImage(imgData, "PNG", 0, position, imgWidth, imgHeight)
+      heightLeft -= pageHeight
+
+      // Additional pages (shift the image up each time)
+      while (heightLeft > 0) {
+        position = heightLeft - imgHeight
+        pdf.addPage()
+        pdf.addImage(imgData, "PNG", 0, position, imgWidth, imgHeight)
+        heightLeft -= pageHeight
       }
-    };
-    fetchPolicyRegion();
-  }, [userLocation, solarData]);
 
-  const calculateAllMetrics = (yearlyConsumption: number) => {
-    if (!solarData || !selectedPanel || !consumptionData) return;
-    const tariffRate = consumptionData.tariffRate;
-    const I = solarData.irradiance;
-
-    // Calculation Factors
-    const baseFactorForMono = 0.8946;
-    const efficiencyRatio = selectedPanel.efficiency / 20;
-    const panelFactor = baseFactorForMono * efficiencyRatio;
-
-    // Required system size (kW)
-    const requiredSystemSizeCalc = yearlyConsumption / (I * 365 * panelFactor);
-    setRequiredSystemSize(requiredSystemSizeCalc);
-
-    // Number of 500W units needed
-    const unitsNeeded = Math.ceil((requiredSystemSizeCalc * 1000) / 500);
-    setNumberOfUnits500W(unitsNeeded);
-
-    // Actual system size (kW)
-    const actualSystemSize = (unitsNeeded * 500) / 1000; 
-    // Annual production (kWh/year)
-    const annualProduction = actualSystemSize * I * 365 * panelFactor;
-    setAnnualProductionValue(annualProduction);
-
-    // Offset consumption by production
-    const offset = Math.min(annualProduction, yearlyConsumption);
-
-    // Annual and total savings
-    const annualSavingsCalc = offset * tariffRate;
-    setAnnualSavings(annualSavingsCalc);
-    const totalSavingsCalc = annualSavingsCalc * LIFETIME_YEARS;
-    setTotalSavings(totalSavingsCalc);
-
-    // CO2 Reduction (tons per year)
-    const annualCO2Reduction = (offset * CO2_EMISSIONS_PER_KWH) / 1000;
-    setCo2Reduction(annualCO2Reduction);
-
-    // Roof area required
-    const totalAreaNeeded = unitsNeeded * selectedPanel.areaPer500W;
-    setRoofAreaRequired(totalAreaNeeded);
-
-    // Base cost (no GST)
-    const baseCost = unitsNeeded * selectedPanel.costPer500WUnit;
-    setTotalSystemCost(baseCost);
-
-    // GST amount
-    const gst = baseCost * GST_RATE;
-    setGstAmount(gst);
-
-    // Total cost with GST
-    const costWithGST = baseCost + gst;
-    setTotalCostWithGST(costWithGST);
-
-    // Subsidy calculation
-    let S = requiredSystemSizeCalc;
-    let computedSubsidy = 0;
-    if (S <= 2) {
-      computedSubsidy = S * 30000;
-    } else if (S <= 3) {
-      computedSubsidy = 60000 + (S - 2) * 18000;
-    } else {
-      computedSubsidy = 78000; // capped at 3kW
+      pdf.save("rainwater-harvesting-report.pdf")
+    } catch (err) {
+      console.error("Error generating PDF:", err)
+      alert(t("report.footer.downloadError"))
+    } finally {
+      setDownloading(false)
+      if (reportRef.current) {
+        reportRef.current.classList.remove("report-exporting")
+      }
     }
-    setSubsidy(computedSubsidy);
-
-    // Cost after subsidy
-    const finalCost = Math.max(costWithGST - computedSubsidy, 0);
-    setCostAfterSubsidy(finalCost);
-
-    // Payback period
-    const payback = annualSavingsCalc > 0 ? finalCost / annualSavingsCalc : Infinity;
-    setPaybackPeriod(payback);
-
-    // Energy chart data
-    setEnergyChartData([
-      {
-        name: "Annual",
-        production: parseFloat(annualProduction.toFixed(2)),
-        consumption: parseFloat(yearlyConsumption.toFixed(2)),
-      },
-    ]);
-  };
-
-  const downloadReport = () => {
-    const input = reportRef.current;
-    if (input) {
-      html2canvas(input, { scale: 2 })
-        .then((canvas: HTMLCanvasElement) => {
-          const imgData = canvas.toDataURL("image/png");
-          const pdf = new jsPDF("p", "px", "a4");
-          const imgProps = pdf.getImageProperties(imgData);
-          const pdfWidth = pdf.internal.pageSize.getWidth();
-          const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
-          pdf.addImage(imgData, "PNG", 0, 0, pdfWidth, pdfHeight);
-          pdf.save("report.pdf");
-        })
-        .catch((err: Error) => {
-          console.error("Error generating PDF:", err);
-          alert("Failed to generate PDF.");
-        });
-    }
-  };
-
-  if (loadingAuth) {
-    return <div>Loading...</div>;
   }
 
-  if (errorAuth) {
-    return <div>Error: {errorAuth.message}</div>;
-  }
+  // ---- LOADING / ERROR STATES ----
 
-  const totalRoofSpace = solarData?.area || 0;
-  const orientation = solarData?.sunPosition
-    ? getOrientationFromAzimuth(solarData.sunPosition.azimuth)
-    : "Unknown";
-
-  const renderPanelCards = (panelOptions: PanelType[]) => {
+  if (userLoading) {
     return (
-      <div className="report-panel-cards-grid">
-        {panelOptions.map((panel) => {
-          const stars = "★".repeat(panel.rating) + "☆".repeat(5 - panel.rating);
-          return (
-            <div
-              key={panel.name + panel.vendor}
-              className={`report-recommended-panel-card ${
-                selectedPanel?.name === panel.name && selectedPanel?.vendor === panel.vendor
-                  ? "report-selected-panel"
-                  : ""
-              }`}
-              onClick={() => setSelectedPanelType(panel)}
-              data-rating={stars} // Add data-rating attribute
-            >
-              {/* Removed the panel-rating div */}
-              <div className="report-recommended-panel-header">
-                <h3>{panel.name}</h3>
-                <span className="report-panel-cost">
-                  ₹{panel.costPer500WUnit} per 500W unit
-                </span>
-              </div>
-              <div className="report-recommended-panel-details">
-                <p>Vendor: {panel.vendor}</p>
-                <p>Wattage: 500W</p>
-                <p>Efficiency: {panel.efficiency}%</p>
-                <p>Price: ₹{panel.costPer500WUnit}</p>
-              </div>
-            </div>
-          );
-        })}
+      <div className="report-page">
+        <div className="report-container">
+          <div className="report-loading">{t("report.loadingUser")}</div>
+        </div>
       </div>
-    );
-  };
+    )
+  }
+
+  if (userError) {
+    return (
+      <div className="report-page">
+        <div className="report-container">
+          <div className="report-error">
+            {t("report.errorLoadingUser")}: {userError.message}
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (!userId) {
+    return (
+      <div className="report-page">
+        <div className="report-container">
+          <div className="report-card report-empty-card">
+            <p>{t("report.signInPrompt")}</p>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (loading) {
+    return (
+      <div className="report-page">
+        <div className="report-container">
+          <div className="report-loading">
+            {t("report.loadingReport")}
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  const feasColor = feasibilityChipColor(calc?.feasibility_status)
+  const dailyAverageLitres = calc
+    ? Math.round((calc.harvestable_kl_yr * 1000) / 365)
+    : null
+
+  // Peak runoff: display in m³/hr using peak_runoff_m3_per_hr as primary
+  const peakRunoffM3PerHr = calc
+    ? calc.peak_runoff_m3_per_hr ??
+      (calc.peak_runoff_lps != null
+        ? (calc.peak_runoff_lps * 1000) / 3600
+        : null)
+    : null
+
+  const coveragePercent =
+    financeEstimate?.demandCoveragePercent ??
+    waterBalance?.demandCoveragePercent ??
+    null
+
+  // ---- RENDER ----
 
   return (
-    <div className="report-container" ref={reportRef}>
-      <div className="report-content">
-        {/* Header */}
-        <div className="report-header">
-          <Zap className="report-icon" />
-          <h1 className="report-title">Solar Energy Report</h1>
-        </div>
-
-        {/* Panel Selection */}
-        <Card className="report-panel-recommendations-card">
-          {/* Victor Solar Panels */}
-          <div className="report-card-header">
-            <h3 className="report-card-title">Recommended Solar Panels</h3>
-          </div>
-          {renderPanelCards(panelOptionsVictor)}
-
-    
-          {renderPanelCards(panelOptionsPR)}
-        </Card>
-
-        {/* Energy Production vs. Consumption Chart */}
-        <Card className="report-chart-card">
-          <div className="report-card-header">
-            <h2 className="report-card-title">Energy Production vs. Consumption</h2>
-          </div>
-          <div className="report-card-content chart-container">
-            <ResponsiveContainer width="100%" height={300}>
-              <BarChart
-                data={energyChartData}
-                margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
-              >
-                <XAxis dataKey="name" />
-                <YAxis />
-                <Tooltip content={<CustomTooltip />} />
-                <Bar
-                  dataKey="production"
-                  fill="#3B82F6"
-                  name="Production"
-                  animationDuration={1500}
-                />
-                <Bar
-                  dataKey="consumption"
-                  fill="#34D399"
-                  name="Consumption"
-                  animationDuration={1500}
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </Card>
-
-        {/* Metrics Grid */}
-        <div className="report-metrics-grid">
-          {/* Roof Area */}
-          <MetricCard
-            title="Roof Area"
-            icon={<Home className="report-metric-icon report-blue-icon" />}
-            metrics={[
-              {
-                label: "Total Roof Space",
-                value: `${totalRoofSpace.toFixed(2)} m²`,
-              },
-              {
-                label: "Usable Roof Space",
-                value: `${usableRoofSpace.toFixed(2)} m²`,
-              },
-            ]}
-            dataDescription="The total and usable roof space available for installing solar panels"
-          />
-
-          {/* Consumption */}
-          <MetricCard
-            title="Consumption"
-            icon={<Battery className="report-metric-icon report-blue-icon" />}
-            metrics={[
-              {
-                label: "Monthly Usage",
-                value: `${
-                  consumptionData ? consumptionData.consumptionFromBill.toFixed(2) : 0
-                } kWh`,
-              },
-              {
-                label: "Yearly Usage",
-                value: `${yearlyUsage.toFixed(2)} kWh`,
-              },
-            ]}
-            dataDescription="Your average electricity consumption, monthly and yearly, based on your bills"
-          />
-
-          {/* System Capacity */}
-          <MetricCard
-            title="System Capacity"
-            icon={<Zap className="report-metric-icon report-blue-icon" />}
-            metrics={[
-              {
-                label: "Required System Size",
-                value: `${requiredSystemSize.toFixed(2)} kW`,
-              },
-            ]}
-            dataDescription="The size of the solar system needed to meet your energy demands"
-          />
-
-          {/* Estimated Energy Output */}
-          <MetricCard
-            title="Estimated Energy Output"
-            icon={<Sun className="report-metric-icon report-blue-icon" />}
-            metrics={[
-              {
-                label: "Annual Production",
-                value: `${annualProductionValue.toFixed(2)} kWh`,
-              },
-            ]}
-            dataDescription="How much solar energy your system can generate in one year"
-          />
-
-          {/* Irradiance */}
-          <MetricCard
-            title="Irradiance"
-            icon={<Sunrise className="report-metric-icon report-blue-icon" />}
-            metrics={[
-              {
-                label: "Average Daily",
-                value: `${solarData?.irradiance?.toFixed(2) || 0} kWh/m²/day`,
-              },
-              {
-                label: "Average Yearly",
-                value: `${(
-                  (solarData?.irradiance || 0) * 365
-                ).toFixed(2)} kWh/m²`,
-              },
-            ]}
-            dataDescription="The amount of solar energy available at your location, daily and yearly"
-          />
-
-          {/* Roof Area Required */}
-          <MetricCard
-            title="Roof Area Required"
-            icon={<Ruler className="report-metric-icon report-blue-icon" />}
-            metrics={[
-              {
-                label: "Area Needed",
-                value: `${roofAreaRequired.toFixed(2)} m²`,
-              },
-            ]}
-            dataDescription="How much roof space is needed to install the chosen solar system"
-          />
-
-          {/* Tilt and Orientation */}
-          <MetricCard
-            title="Tilt and Orientation"
-            icon={<Compass className="report-metric-icon report-blue-icon" />}
-            metrics={[
-              {
-                label: "Optimal Tilt",
-                value: `${solarData?.tiltAngle?.toFixed(2) || 0}°`,
-              },
-              { label: "Optimal Orientation", value: orientation },
-            ]}
-            dataDescription="The best angle and direction to mount your panels for maximum sunlight"
-          />
-
-          {/* Number of Panels */}
-          <MetricCard
-            title="Number of Panels"
-            icon={<Layers className="report-metric-icon report-blue-icon" />}
-            metrics={[
-              {
-                label: "500W Units Required",
-                value: `${numberOfUnits500W}`,
-              },
-            ]}
-            dataDescription="How many 500W solar panel units are needed for your system"
-          />
-
-          {/* Base Cost (no GST) */}
-          <MetricCard
-            title="Base Cost"
-            icon={<ChartCandlestick className="report-metric-icon report-green-icon" />}
-            metrics={[
-              { label: "Panel Cost (No GST)", value: `₹${totalSystemCost.toFixed(2)}` },
-            ]}
-            dataDescription="The total cost of the panels before GST is applied"
-          />
-
-          {/* GST */}
-          <MetricCard
-            title="GST"
-            icon={<BadgeIndianRupee className="report-metric-icon report-green-icon" />}
-            metrics={[
-              { label: "GST Amount (12%)", value: `₹${gstAmount.toFixed(2)}` },
-            ]}
-            dataDescription="Goods and Services Tax applied on the solar panels"
-          />
-
-          {/* Total System Cost (with GST) */}
-          <MetricCard
-            title="Total System Cost"
-            icon={<IndianRupee className="report-metric-icon report-green-icon" />}
-            metrics={[
-              { label: "Cost (with GST)", value: `₹${totalCostWithGST.toFixed(2)}` },
-            ]}
-            dataDescription="The total cost of the system including GST, before subsidy"
-          />
-
-          {/* Subsidy */}
-          <MetricCard
-            title="Subsidy"
-            icon={<HandCoins className="report-metric-icon report-green-icon" />}
-            metrics={[
-              { label: "Eligible Subsidy", value: `₹${subsidy.toFixed(2)}` },
-            ]}
-            dataDescription="The government incentive that reduces your upfront solar installation cost"
-          />
-
-          {/* Cost After Subsidy */}
-          <MetricCard
-            title="Cost After Subsidy"
-            icon={<Wallet className="report-metric-icon report-green-icon" />}
-            metrics={[
-              {
-                label: "Cost After Subsidy",
-                value: `₹${costAfterSubsidy.toFixed(2)}`,
-              },
-            ]}
-            dataDescription="Your total system cost after applying the available subsidy"
-          />
-
-          {/* Payback Period */}
-          <MetricCard
-            title="Payback Period"
-            icon={<Clock className="report-metric-icon report-green-icon" />}
-            metrics={[
-              {
-                label: "Payback (years)",
-                value: isFinite(paybackPeriod)
-                  ? `${paybackPeriod.toFixed(2)} years`
-                  : "N/A",
-              },
-            ]}
-            dataDescription="How long it takes for your solar savings to cover the cost of the system"
-          />
-
-          {/* Savings */}
-          <MetricCard
-            title="Savings"
-            icon={<PiggyBank className="report-metric-icon report-green-icon" />}
-            metrics={[
-              { label: "Annual Savings", value: `₹${annualSavings.toFixed(2)}` },
-              {
-                label: `${LIFETIME_YEARS}-Year Savings`,
-                value: `₹${totalSavings.toFixed(2)}`,
-              },
-            ]}
-            dataDescription="How much money you can save each year and over 25 years by using solar energy"
-          />
-        </div>
-
-        {/* Policy and Fact Cards */}
-        {closestRegion && (
-          <Card className="report-card">
-            <div className="report-metric-card-header">
-              <h3 className="report-metric-title">
-                <FileText className="report-metric-icon report-blue-icon" />
-                Net Metering Policy - {closestRegion.region}
-              </h3>
+    <div className="report-page">
+      <div className="report-container" ref={reportRef}>
+        {/* Header / Hero */}
+        <header className="report-header">
+          <div className="report-header-content">
+            <div className="report-header-icon" aria-hidden="true">
+              <Droplet className="report-header-icon-svg" />
             </div>
-            <div className="report-metric-content">
-              <div className="report-metric-item" style={{ justifyContent: "flex-start" }}>
-                <span
-                  className="report-metric-value"
-                  style={{ maxWidth: "100%", textAlign: "left" }}
-                >
-                  {closestRegion.netMeteringPolicy}
-                </span>
+            <h1 className="report-title">{t("report.title")}</h1>
+          </div>
+        </header>
+
+        {(eligibility || calc) && (
+          <div className="report-hero-card">
+            <div className="report-hero-main">
+              <p className="report-hero-heading">
+                {t("report.hero.siteSummaryHeading")}
+              </p>
+              <p className="report-hero-text">
+                {t("report.hero.description")}
+              </p>
+              <p className="report-hero-text">{decisionText}</p>
+
+              <div className="report-hero-tags">
+                {calc && (calc.state || calc.district) && (
+                  <span className="pill pill-location">
+                    {[calc.district, calc.state].filter(Boolean).join(", ")}
+                  </span>
+                )}
+                {calc && (
+                  <span className={`pill pill-feas-${feasColor}`}>
+                    {calc.feasibility_status}
+                  </span>
+                )}
               </div>
             </div>
-          </Card>
-        )}
 
-        {closestRegion && (
-          <Card className="report-card">
-            <div className="report-metric-card-header">
-              <h3 className="report-metric-title">
-                <Lightbulb className="report-metric-icon report-blue-icon" />
-                Interesting Fact - {closestRegion.region}
-              </h3>
-            </div>
-            <div className="report-metric-content">
-              <div
-                className="report-metric-item"
-                style={{ flexDirection: "column", alignItems: "flex-start" }}
-              >
-                <span
-                  className="report-metric-value"
-                  style={{ maxWidth: "100%", textAlign: "left" }}
-                >
-                  {closestRegion.fact}
+            {calc && (
+              <div className="report-hero-metric">
+                <span className="metric-label">
+                  {t("report.hero.harvestableLabel")}
                 </span>
+                <span className="metric-value">
+                  {calc.harvestable_kl_yr.toFixed(1)} kL/year
+                </span>
+                {dailyAverageLitres != null && (
+                  <span className="metric-footnote">
+                    {t("report.hero.dailyAverage", {
+                      value: dailyAverageLitres.toLocaleString(),
+                    })}
+                  </span>
+                )}
               </div>
-            </div>
-          </Card>
+            )}
+          </div>
         )}
 
-        {/* Carbon Footprint Reduction */}
-        <Card className="report-carbon-card">
-          <div className="report-carbon-card-header">
-            <Leaf className="report-carbon-icon report-carbon-green-icon" />
-            <h3 className="report-carbon-card-title">Carbon Footprint Reduction</h3>
+        {aquiferWarning && (
+          <div className="report-warning-card">
+            <AlertTriangle className="report-warning-icon" />
+            <p className="report-warning-text">{aquiferWarning}</p>
           </div>
-          <div className="report-carbon-card-content">
-            <CarbonFootprintReduction reduction={co2Reduction} />
-          </div>
-        </Card>
+        )}
 
-        {/* Action Buttons */}
-        <div className="report-action-buttons">
-          <Button
-            className="report-explore-button"
-            size="lg"
-            onClick={() => navigate("/vendor")}
-          >
-            Explore Vendors
-            <ArrowRight className="report-button-icon" />
-          </Button>
-          <Button
-            variant="outline"
-            size="lg"
-            className="report-download-button"
-            onClick={downloadReport}
-          >
-            Download Report
-            <Download className="report-button-icon" />
-          </Button>
-        </div>
+        {error && <p className="report-error">{error}</p>}
+
+        {!eligibility && !calc && (
+          <div className="report-card report-empty-card">
+            <p>{t("report.empty.noData")}</p>
+            <div className="report-actions">
+              <button
+                className="report-button"
+                onClick={() => navigate("/calculator")}
+              >
+                {t("report.empty.eligibilityButton")}
+              </button>
+              <button
+                className="report-button secondary"
+                onClick={() => navigate("/calculator")}
+              >
+                {t("report.empty.calculatorButton")}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {(eligibility || calc) && (
+          <>
+            {/* Overall Decision */}
+            <section className="report-section">
+              <span className="report-section-title">
+                {t("report.sections.overallAssessment.title")}
+              </span>
+              <div className="report-card">
+                <div className="report-summary-top">
+                  <div className="report-pill-group">
+                    {eligibility && (
+                      <span className="pill pill-eligibility">
+                        {eligibilityLabel(eligibility.eligibilityCategory)}
+                      </span>
+                    )}
+                    {calc && (
+                      <span className={`pill pill-feas-${feasColor}`}>
+                        {calc.feasibility_status}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <p className="report-summary-text">
+                  {detailedSummary || decisionText}
+                </p>
+              </div>
+
+              {/* Eligibility note moved here, just below Overall Assessment */}
+              {eligibility && (
+                <div className="report-card report-note">
+                  <p>
+                    <strong>{t("report.labels.eligibilityLabel")}</strong>{" "}
+                    {eligibilityLabel(eligibility.eligibilityCategory)}
+                  </p>
+                  <p className="report-footnote">
+                    {t("report.eligibilityFootnote")}
+                  </p>
+                </div>
+              )}
+            </section>
+
+            {/* Water balance graphs */}
+            {waterBalance && (
+              <section className="report-section">
+                <span className="report-section-title">
+                  {t("report.sections.waterBalance.title")}
+                </span>
+                <div className="report-grid">
+                  {/* Monthly availability vs demand */}
+                  <div className="report-card">
+                    <h3 className="report-card-title">
+                      {t("report.cards.waterBalance.availabilityVsDemandTitle")}
+                    </h3>
+
+                    <ResponsiveContainer width="100%" height={260}>
+                      <BarChart
+                        data={waterBalance.monthly}
+                        margin={{ top: 10, right: 12, left: 0, bottom: 0 }}
+                      >
+                        <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
+                        <XAxis
+                          dataKey="monthLabel"
+                          tick={{ fill: "#4B5563", fontSize: 11 }}
+                          tickLine={false}
+                          axisLine={{ stroke: "#D1D5DB" }}
+                        />
+                        <YAxis
+                          tick={{ fill: "#4B5563", fontSize: 11 }}
+                          axisLine={{ stroke: "#D1D5DB" }}
+                          tickLine={false}
+                          label={{
+                            value: t("report.charts.yAxisKL"),
+                            angle: -90,
+                            position: "insideLeft",
+                            offset: 10,
+                            style: {
+                              fill: "#4B5563",
+                              fontSize: 11,
+                              fontWeight: 500,
+                            },
+                          }}
+                        />
+                        <RechartsTooltip
+                          cursor={{ fill: "rgba(148, 163, 184, 0.12)" }}
+                          contentStyle={{
+                            backgroundColor: "#FFFFFF",
+                            borderRadius: 8,
+                            border: "1px solid #E5E7EB",
+                            boxShadow: "0 10px 15px rgba(15, 23, 42, 0.08)",
+                            fontSize: 12,
+                          }}
+                        />
+                        <Legend
+                          verticalAlign="top"
+                          wrapperStyle={{ paddingBottom: 8 }}
+                          formatter={(value: string) => (
+                            <span
+                              style={{ color: "#374151", fontSize: 12 }}
+                            >
+                              {value}
+                            </span>
+                          )}
+                        />
+                        <Bar
+                          dataKey="availableKL"
+                          name={t("report.charts.availableLabel")}
+                          fill="#2563EB"
+                          radius={[4, 4, 0, 0]}
+                          maxBarSize={22}
+                        />
+                        <Bar
+                          dataKey="demandKL"
+                          name={t("report.charts.demandLabel")}
+                          fill="#16A34A"
+                          radius={[4, 4, 0, 0]}
+                          maxBarSize={22}
+                        />
+                      </BarChart>
+                    </ResponsiveContainer>
+
+                    <p className="report-footnote">
+                      {t("report.charts.waterBalanceFootnote")}
+                    </p>
+                  </div>
+
+                  {/* Simulated tank filling */}
+                  <div className="report-card">
+                    <h3 className="report-card-title">
+                      {t("report.cards.waterBalance.tankLevelTitle")}
+                    </h3>
+
+                    <ResponsiveContainer width="100%" height={260}>
+                      <AreaChart
+                        data={waterBalance.tank}
+                        margin={{ top: 10, right: 12, left: 0, bottom: 0 }}
+                      >
+                        <defs>
+                          <linearGradient
+                            id="tankFillGradient"
+                            x1="0"
+                            y1="0"
+                            x2="0"
+                            y2="1"
+                          >
+                            <stop
+                              offset="0%"
+                              stopColor="#2563EB"
+                              stopOpacity={0.65}
+                            />
+                            <stop
+                              offset="100%"
+                              stopColor="#2563EB"
+                              stopOpacity={0.05}
+                            />
+                          </linearGradient>
+                        </defs>
+
+                        <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
+                        <XAxis
+                          dataKey="monthLabel"
+                          tick={{ fill: "#4B5563", fontSize: 11 }}
+                          tickLine={false}
+                          axisLine={{ stroke: "#D1D5DB" }}
+                        />
+                        <YAxis
+                          unit="%"
+                          domain={[0, 100]}
+                          tick={{ fill: "#4B5563", fontSize: 11 }}
+                          tickLine={false}
+                          axisLine={{ stroke: "#D1D5DB" }}
+                          label={{
+                            value: t("report.charts.yAxisTank"),
+                            angle: -90,
+                            position: "insideLeft",
+                            offset: 10,
+                            style: {
+                              fill: "#4B5563",
+                              fontSize: 11,
+                              fontWeight: 500,
+                            },
+                          }}
+                        />
+                        <RechartsTooltip
+                          cursor={{ stroke: "#93C5FD", strokeWidth: 1 }}
+                          contentStyle={{
+                            backgroundColor: "#FFFFFF",
+                            borderRadius: 8,
+                            border: "1px solid #E5E7EB",
+                            boxShadow: "0 10px 15px rgba(15, 23, 42, 0.08)",
+                            fontSize: 12,
+                          }}
+                        />
+                        <Area
+                          type="monotone"
+                          dataKey="tankFillPercent"
+                          name={t("report.charts.tankLevelLabel")}
+                          stroke="#2563EB"
+                          strokeWidth={2}
+                          fill="url(#tankFillGradient)"
+                          dot={false}
+                          activeDot={{ r: 4 }}
+                        />
+                      </AreaChart>
+                    </ResponsiveContainer>
+
+                    <p className="report-footnote">
+                      {t("report.charts.tankLevelFootnote", {
+                        capacity:
+                          waterBalance.tankCapacityKL != null
+                            ? waterBalance.tankCapacityKL.toFixed(1)
+                            : "—",
+                      })}
+                    </p>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {/* Location & Hydrology */}
+            {calc && (
+              <section className="report-section">
+                <span className="report-section-title">
+                  {t("report.sections.siteParams.title")}
+                </span>
+                <div className="report-grid">
+                  <div className="report-card">
+                    <h3 className="report-card-title">
+                      {t("report.cards.location.title")}
+                    </h3>
+                    <ul className="report-list">
+                      <li>
+                        <strong>
+                          {t("report.cards.location.stateLabel")}
+                        </strong>
+                        {calc.state || t("report.placeholders.notAvailable")}
+                      </li>
+                      <li>
+                        <strong>
+                          {t("report.cards.location.districtLabel")}
+                        </strong>
+                        {calc.district || t("report.placeholders.notAvailable")}
+                      </li>
+                      <li>
+                        <strong>
+                          {t("report.cards.location.coordinatesLabel")}
+                        </strong>
+                        {calc.lat.toFixed(5)}, {calc.lon.toFixed(5)}
+                      </li>
+                    </ul>
+                  </div>
+
+                  <div className="report-card">
+                    <h3 className="report-card-title">
+                      {t("report.cards.roofRain.title")}
+                    </h3>
+                    <ul className="report-list">
+                      <li>
+                        <strong>
+                          {t("report.cards.roofRain.roofAreaLabel")}
+                        </strong>
+                        {calc.area_m2.toFixed(1)} m²
+                      </li>
+                      <li>
+                        <strong>
+                          {t("report.cards.roofRain.rainfallLabel")}
+                        </strong>
+                        {calc.annual_rain_mm.toFixed(0)} mm/yr
+                      </li>
+                      <li>
+                        <strong>
+                          {t("report.cards.roofRain.harvestableLabel")}
+                        </strong>
+                        {calc.harvestable_kl_yr.toFixed(1)} kL/yr
+                      </li>
+                      <li>
+                        <strong>
+                          {t("report.cards.roofRain.roofRunoffLabel")}
+                        </strong>
+                        {calc.roof_runoff_kl_yr != null
+                          ? `${calc.roof_runoff_kl_yr.toFixed(1)} kL/yr`
+                          : t("report.placeholders.notAvailable")}
+                      </li>
+                      <li>
+                        <strong>
+                          {t("report.cards.roofRain.peakRunoffLabel")}
+                        </strong>
+                        {peakRunoffM3PerHr != null
+                          ? `${peakRunoffM3PerHr.toFixed(2)} m³/hr`
+                          : t("report.placeholders.notAvailable")}
+                      </li>
+                    </ul>
+                  </div>
+
+                  <div className="report-card">
+                    <h3 className="report-card-title">
+                      {t("report.cards.terrain.title")}
+                    </h3>
+                    <ul className="report-list">
+                      <li>
+                        <strong>
+                          {t("report.cards.terrain.slopeLabel")}
+                        </strong>
+                        {calc.slope_percent.toFixed(1)}%
+                      </li>
+                      <li>
+                        <strong>
+                          {t("report.cards.terrain.hydroSettingLabel")}
+                        </strong>
+                        {calc.hydro_setting}
+                      </li>
+                      <li>
+                        <strong>
+                          {t("report.cards.terrain.aquiferLabel")}
+                        </strong>
+                        {calc.principal_aquifer}
+                      </li>
+                      <li>
+                        <strong>
+                          {t("report.cards.terrain.soilTypeLabel")}
+                        </strong>
+                        {calc.soil_type ||
+                          t("report.placeholders.notAvailable")}
+                      </li>
+                      <li>
+                        <strong>
+                          {t("report.cards.terrain.gwDepthLabel")}
+                        </strong>
+                        {calc.gw_depth_m_bgl != null
+                          ? `${calc.gw_depth_m_bgl.toFixed(1)} m bgl`
+                          : t("report.placeholders.notAvailable")}
+                        {calc.gw_depth_source && (
+                          <span className="report-footnote">
+                            ({calc.gw_depth_source})
+                          </span>
+                        )}
+                      </li>
+                    </ul>
+                  </div>
+
+                  <div className="report-card">
+                    <h3 className="report-card-title">
+                      {t("report.cards.structure.title")}
+                    </h3>
+                    <ul className="report-list">
+                      <li>
+                        <strong>
+                          {t("report.cards.structure.typeLabel")}
+                        </strong>
+                        {calc.recommended_structure}
+                      </li>
+                      <li>
+                        <strong>
+                          {t("report.cards.structure.dimensionsLabel")}
+                        </strong>
+                        {dynamicRecommendedDimensions}
+                      </li>
+                      <li>
+                        <strong>
+                          {t("report.cards.structure.feasibilityLabel")}
+                        </strong>
+                        {calc.feasibility_status}
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {/* Eligibility Answers + Water Demand */}
+            {eligibility && (
+              <section className="report-section">
+                <span className="report-section-title">
+                  {t("report.sections.eligibility.title")}
+                </span>
+
+                {/* 2-column grid: first four cards */}
+                <div className="report-grid">
+                  <div className="report-card">
+                    <h3 className="report-card-title">
+                      {t("report.cards.context.title")}
+                    </h3>
+                    <ul className="report-list">
+                      <li>
+                        <strong>
+                          {t("report.cards.context.siteSettingLabel")}
+                        </strong>
+                        {prettyLocationContext(eligibility.locationContext)}
+                      </li>
+                      <li>
+                        <strong>
+                          {t(
+                            "report.cards.context.rechargePermissionLabel"
+                          )}
+                        </strong>
+                        {prettyRechargeLegallyAllowed(
+                          eligibility.rechargeLegallyAllowed
+                        )}
+                      </li>
+                      <li>
+                        <strong>
+                          {t(
+                            "report.cards.context.primaryObjectiveLabel"
+                          )}
+                        </strong>
+                        {prettyMainGoal(eligibility.mainGoal)}
+                      </li>
+                    </ul>
+                  </div>
+
+                  <div className="report-card">
+                    <h3 className="report-card-title">
+                      {t("report.cards.roofUse.title")}
+                    </h3>
+                    <ul className="report-list">
+                      <li>
+                        <strong>
+                          {t("report.cards.roofUse.roofSurfaceLabel")}
+                        </strong>
+                        {prettyRoofSurface(eligibility.roofSurface)}
+                      </li>
+                      <li>
+                        <strong>
+                          {t("report.cards.roofUse.roofUseLabel")}
+                        </strong>
+                        {prettyRoofUse(eligibility.roofUse)}
+                      </li>
+                      <li>
+                        <strong>
+                          {t(
+                            "report.cards.roofUse.roofMaterialLabel"
+                          )}
+                        </strong>
+                        {prettyRoofMaterial(eligibility.roofMaterial)}
+                      </li>
+                      <li>
+                        <strong>
+                          {t("report.cards.roofUse.waterUseTypeLabel")}
+                        </strong>
+                        {prettyOkNonPotableUse(eligibility.okNonPotableUse)}
+                      </li>
+                    </ul>
+                  </div>
+
+                  <div className="report-card">
+                    <h3 className="report-card-title">
+                      {t("report.cards.space.title")}
+                    </h3>
+                    <ul className="report-list">
+                      <li>
+                        <strong>
+                          {t("report.cards.space.openAreaLabel")}
+                        </strong>
+                        {prettyOpenGroundSpace(eligibility.openGroundSpace)}
+                      </li>
+                      <li>
+                        <strong>
+                          {t("report.cards.space.tankSpaceLabel")}
+                        </strong>
+                        {prettyStorageTankSpace(
+                          eligibility.storageTankSpace
+                        )}
+                      </li>
+                    </ul>
+                  </div>
+
+                  <div className="report-card">
+                    <h3 className="report-card-title">
+                      {t("report.cards.sanitation.title")}
+                    </h3>
+                    <ul className="report-list">
+                      <li>
+                        <strong>
+                          {t(
+                            "report.cards.sanitation.septicDistanceLabel"
+                          )}
+                        </strong>
+                        {prettySepticProximity(eligibility.septicProximity)}
+                      </li>
+                      <li>
+                        <strong>
+                          {t("report.cards.sanitation.sewerLineLabel")}
+                        </strong>
+                        {prettySewerOnLine(eligibility.sewerOnLine)}
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+
+                {/* Full-width card: WATER DEMAND & USE */}
+                <div className="report-card report-card-demand">
+                  <h3 className="report-card-title">
+                    {t("report.cards.demand.title")}
+                  </h3>
+                  <ul className="report-list">
+                    <li>
+                      <strong>
+                        {t("report.cards.demand.numPeopleLabel")}
+                      </strong>
+                      {eligibility.numPeople ||
+                        t("report.placeholders.notAvailable")}
+                    </li>
+                    <li>
+                      <strong>
+                        {t("report.cards.demand.avgDemandLabel")}
+                      </strong>
+                      {eligibility.avgWaterDemand
+                        ? `${eligibility.avgWaterDemand} L/person/day`
+                        : t("report.placeholders.notAvailable")}
+                    </li>
+                    <li>
+                      <strong>
+                        {t(
+                          "report.cards.demand.harvestUsePercentLabel"
+                        )}
+                      </strong>
+                      {eligibility.harvestUsePercent
+                        ? `${eligibility.harvestUsePercent}%`
+                        : t("report.placeholders.notAvailable")}
+                    </li>
+                    <li>
+                      <strong>
+                        {t("report.cards.demand.primarySourceLabel")}
+                      </strong>
+                      {prettyPrimaryWaterSource(
+                        eligibility.primaryWaterSource
+                      )}
+                    </li>
+                  </ul>
+                </div>
+              </section>
+            )}
+
+            {/* Financial Overview */}
+            {financeEstimate && (
+              <section className="report-section">
+                <span className="report-section-title">
+                  {t("report.sections.finance.title")}
+                </span>
+
+                {/* Urban / general */}
+                {!isRuralContext && (
+                  <div className="report-card">
+                    <h3 className="report-card-title">
+                      {t("report.finance.cardTitle")}
+                    </h3>
+                    <ul className="report-list">
+                      <li>
+                        <strong>
+                          {t("report.finance.oneTimeCostLabel")}
+                        </strong>
+                        {formatINR(financeEstimate.capexLow)} –{" "}
+                        {formatINR(financeEstimate.capexHigh)}
+                      </li>
+                      <li>
+                        <strong>
+                          {t("report.finance.yearlySavingLabel")}
+                        </strong>
+                        {formatINR(financeEstimate.annualSavingsLow)} –{" "}
+                        {formatINR(financeEstimate.annualSavingsHigh)}
+                      </li>
+                      <li>
+                        <strong>
+                          {t("report.finance.paybackLabel")}
+                        </strong>
+                        {financeEstimate.paybackBestYears &&
+                        financeEstimate.paybackConservativeYears
+                          ? `${financeEstimate.paybackBestYears.toFixed(
+                              1
+                            )} – ${financeEstimate.paybackConservativeYears.toFixed(
+                              1
+                            )} years`
+                          : t("report.finance.paybackFallback")}
+                      </li>
+                      {coveragePercent != null && (
+                        <li>
+                          <strong>
+                            {t("report.finance.coverageLabel")}
+                          </strong>
+                          {coveragePercent.toFixed(0)}%
+                        </li>
+                      )}
+                    </ul>
+                    <p className="report-footnote">
+                      {financeEstimate.notes}{" "}
+                      {t("report.finance.extraFootnote")}
+                    </p>
+                  </div>
+                )}
+
+                {/* Rural – finance + PM-KUSUM block */}
+                {isRuralContext && (
+                  <div className="report-grid">
+                    <div className="report-card">
+                      <h3 className="report-card-title">
+                        {t("report.finance.cardTitle")}
+                      </h3>
+                      <ul className="report-list">
+                        <li>
+                          <strong>
+                            {t("report.finance.oneTimeCostLabel")}
+                          </strong>
+                          {formatINR(financeEstimate.capexLow)} –{" "}
+                          {formatINR(financeEstimate.capexHigh)}
+                        </li>
+                        <li>
+                          <strong>
+                            {t("report.finance.yearlySavingLabel")}
+                          </strong>
+                          {formatINR(financeEstimate.annualSavingsLow)} –{" "}
+                          {formatINR(financeEstimate.annualSavingsHigh)}
+                        </li>
+                        <li>
+                          <strong>
+                            {t("report.finance.paybackLabel")}
+                          </strong>
+                          {financeEstimate.paybackBestYears &&
+                          financeEstimate.paybackConservativeYears
+                            ? `${financeEstimate.paybackBestYears.toFixed(
+                                1
+                              )} – ${financeEstimate.paybackConservativeYears.toFixed(
+                                1
+                              )} years`
+                            : t("report.finance.paybackFallback")}
+                        </li>
+                        {coveragePercent != null && (
+                          <li>
+                            <strong>
+                              {t("report.finance.coverageLabel")}
+                            </strong>
+                            {coveragePercent.toFixed(0)}%
+                          </li>
+                        )}
+                      </ul>
+                      <p className="report-footnote">
+                        {financeEstimate.notes}{" "}
+                        {t("report.finance.extraFootnote")}
+                      </p>
+                    </div>
+
+                    <div className="report-card">
+                      <h3 className="report-card-title">
+                        {t("report.pmKusum.title")}
+                      </h3>
+                      <p className="report-summary-text">
+                        {t("report.pmKusum.intro")}
+                      </p>
+
+                      <ul className="kusum-list">
+                        <li className="kusum-item">
+                          <span className="kusum-item-title">
+                            {t("report.pmKusum.whoTitle")}
+                          </span>
+                          <span className="kusum-item-text">
+                            {t("report.pmKusum.whoText")}
+                          </span>
+                        </li>
+
+                        <li className="kusum-item">
+                          <span className="kusum-item-title">
+                            {t("report.pmKusum.benefitTitle")}
+                          </span>
+                          <span className="kusum-item-text">
+                            {t("report.pmKusum.benefitText")}
+                          </span>
+                        </li>
+
+                        <li className="kusum-item">
+                          <span className="kusum-item-title">
+                            {t("report.pmKusum.linkTitle")}
+                          </span>
+                          <span className="kusum-item-text">
+                            {t("report.pmKusum.linkText")}
+                          </span>
+                        </li>
+
+                        <li className="kusum-item">
+                          <span className="kusum-item-title">
+                            {t("report.pmKusum.nextStepsTitle")}
+                          </span>
+                          <span className="kusum-item-text">
+                            {t("report.pmKusum.nextStepsText")}
+                          </span>
+                        </li>
+                      </ul>
+
+                      <p className="report-footnote">
+                        {t("report.pmKusum.footnote")}
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </section>
+            )}
+
+            {/* Extra: Next steps / checklist card */}
+            {(eligibility || calc) && (
+              <section className="report-section">
+                <span className="report-section-title">
+                  {t("report.sections.actions.title")}
+                </span>
+                <div className="report-card">
+                  <h3 className="report-card-title">
+                    {t("report.actions.checklist.title")}
+                  </h3>
+                  <ul className="report-list">
+                    <li>{t("report.actions.checklist.item1")}</li>
+                    <li>{t("report.actions.checklist.item2")}</li>
+                    <li>{t("report.actions.checklist.item3")}</li>
+                    <li>{t("report.actions.checklist.item4")}</li>
+                  </ul>
+                </div>
+              </section>
+            )}
+
+            {/* Footer / Download */}
+            <section className="report-section">
+              <div className="report-card report-footer-card">
+                <p className="report-disclaimer">
+                  {t("report.footer.disclaimer")}
+                </p>
+                <div className="report-footer-actions">
+                  <button
+                    className="report-button report-download-button"
+                    type="button"
+                    onClick={handleDownloadReport}
+                    disabled={downloading}
+                  >
+                    {downloading
+                      ? t("report.footer.downloading")
+                      : t("report.footer.downloadButton")}
+                  </button>
+                </div>
+              </div>
+            </section>
+          </>
+        )}
       </div>
     </div>
-  );
-};
+  )
+}
 
-export default Report;
+export default Report

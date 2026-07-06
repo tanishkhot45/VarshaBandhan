@@ -1,14 +1,16 @@
 // src/components/Login/Login.tsx
-
 import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import './Login.css';
 import { auth, db } from '../../firebase';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
-import Notification from '../Notification/Notification'; // Import the Notification component
+import Notification from '../Notification/Notification';
+import { useTranslation } from 'react-i18next';
 
 const Login: React.FC = () => {
+  const { t } = useTranslation();
+
   const [formData, setFormData] = useState({
     email: '',
     password: '',
@@ -22,11 +24,11 @@ const Login: React.FC = () => {
   const [notification, setNotification] = useState<{
     message: string;
     type: 'error';
-  } | null>(null); // State for error notifications
+  } | null>(null);
 
   const navigate = useNavigate();
   const location = useLocation();
-  const from = location.state?.from?.pathname || '/home';
+  const from = (location.state as any)?.from?.pathname || '/home';
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { id, value } = e.target;
@@ -41,12 +43,12 @@ const Login: React.FC = () => {
     };
 
     if (!formData.email.trim()) {
-      newErrors.email = 'Email is required';
+      newErrors.email = t('loginPage.errors.emailRequired');
     } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
-      newErrors.email = 'Enter a valid email address';
+      newErrors.email = t('loginPage.errors.emailInvalid');
     }
     if (!formData.password.trim()) {
-      newErrors.password = 'Password is required';
+      newErrors.password = t('loginPage.errors.passwordRequired');
     }
 
     setErrors(newErrors);
@@ -57,10 +59,12 @@ const Login: React.FC = () => {
     e.preventDefault();
     if (validateForm()) {
       try {
-        // Authenticate user
-        const userCredential = await signInWithEmailAndPassword(auth, formData.email, formData.password);
+        const userCredential = await signInWithEmailAndPassword(
+          auth,
+          formData.email,
+          formData.password
+        );
 
-        // Fetch additional user data from Firestore
         const userDoc = doc(db, 'users', userCredential.user.uid);
         const userSnapshot = await getDoc(userDoc);
 
@@ -69,15 +73,23 @@ const Login: React.FC = () => {
           console.log('User Data:', userData);
         }
 
-        // Navigate to the intended route without showing a success notification
         navigate(from, { replace: true });
       } catch (error: any) {
         if (error.code === 'auth/user-not-found') {
-          setNotification({ message: 'User not found. Please sign up.', type: 'error' });
+          setNotification({
+            message: t('loginPage.notifications.userNotFound'),
+            type: 'error',
+          });
         } else if (error.code === 'auth/wrong-password') {
-          setNotification({ message: 'Invalid password. Please try again.', type: 'error' });
+          setNotification({
+            message: t('loginPage.notifications.wrongPassword'),
+            type: 'error',
+          });
         } else {
-          setNotification({ message: 'Login failed. Please try again.', type: 'error' });
+          setNotification({
+            message: t('loginPage.notifications.genericError'),
+            type: 'error',
+          });
         }
       }
     }
@@ -98,35 +110,44 @@ const Login: React.FC = () => {
       )}
       <div className="login-container">
         <div className="login-card">
-          <h2 className="login-title">Welcome Back</h2>
-          <p className="login-description">Login to access your solar calculator.</p>
+          <h2 className="login-title">{t('loginPage.title')}</h2>
+          <p className="login-description">
+            {t('loginPage.description')}
+          </p>
           <form onSubmit={handleLogin}>
             <div className="form-group">
-              <label htmlFor="email">Email</label>
+              <label htmlFor="email">{t('loginPage.emailLabel')}</label>
               <input
                 id="email"
                 type="email"
                 value={formData.email}
                 onChange={handleInputChange}
-                placeholder="name@example.com"
+                placeholder={t('loginPage.emailPlaceholder')}
               />
               {errors.email && <p className="error-text">{errors.email}</p>}
             </div>
             <div className="form-group">
-              <label htmlFor="password">Password</label>
+              <label htmlFor="password">{t('loginPage.passwordLabel')}</label>
               <input
                 id="password"
                 type="password"
                 value={formData.password}
                 onChange={handleInputChange}
-                placeholder="********"
+                placeholder={t('loginPage.passwordPlaceholder')}
               />
-              {errors.password && <p className="error-text">{errors.password}</p>}
+              {errors.password && (
+                <p className="error-text">{errors.password}</p>
+              )}
             </div>
-            <button type="submit" className="login-button">Login</button>
+            <button type="submit" className="login-button">
+              {t('loginPage.button')}
+            </button>
           </form>
           <p className="login-footer">
-            Don’t have an account? <Link to="/signup" className="login-footer-link">Sign Up</Link>
+            {t('loginPage.footerText')}{' '}
+            <Link to="/signup" className="login-footer-link">
+              {t('loginPage.footerLink')}
+            </Link>
           </p>
         </div>
       </div>

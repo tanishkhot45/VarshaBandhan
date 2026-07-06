@@ -1,49 +1,53 @@
-// src/components/Footer/Footer.tsx
-import React from 'react';
-import './Footer.css';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import React from "react"
+import "./Footer.css"
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import {
   faFacebookF,
   faTwitter,
   faInstagram,
-} from '@fortawesome/free-brands-svg-icons';
+} from "@fortawesome/free-brands-svg-icons"
+import { useTranslation } from "react-i18next"
 
 const Footer: React.FC = () => {
+  const { t } = useTranslation()
+
+  const year = new Date().getFullYear()
+
   return (
     <footer className="footer" id="contact">
       <div className="footer-content">
         {/* Brand Section */}
         <div className="footer-section">
-          <h3>Varsha Bandhan</h3>
-          <p>Recharge every drop, restore every aquifer.</p>
+          <h3>{t("footer.brandName")}</h3>
+          <p>{t("footer.tagline")}</p>
         </div>
 
         {/* Quick Links */}
         <div className="footer-section">
-          <h3>Quick Links</h3>
+          <h3>{t("footer.quickLinks")}</h3>
           <ul>
             <li>
-              <a href="/#features">Features</a>
+              <a href="/#features">{t("nav.features")}</a>
             </li>
             <li>
-              <a href="/#about">About Us</a>
+              <a href="/#about">{t("footer.aboutUs")}</a>
             </li>
             <li>
-              <a href="/#contact">Contact</a>
+              <a href="/#contact">{t("footer.contact")}</a>
             </li>
           </ul>
         </div>
 
         {/* Social Media */}
         <div className="footer-section">
-          <h3>Connect</h3>
+          <h3>{t("footer.connect")}</h3>
           <ul className="social-links">
             <li>
               <a
                 href="https://www.facebook.com"
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label="Facebook"
+                aria-label={t("footer.facebook")}
               >
                 <FontAwesomeIcon icon={faFacebookF} />
               </a>
@@ -53,7 +57,7 @@ const Footer: React.FC = () => {
                 href="https://www.twitter.com"
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label="Twitter"
+                aria-label={t("footer.twitter")}
               >
                 <FontAwesomeIcon icon={faTwitter} />
               </a>
@@ -63,7 +67,7 @@ const Footer: React.FC = () => {
                 href="https://www.instagram.com"
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label="Instagram"
+                aria-label={t("footer.instagram")}
               >
                 <FontAwesomeIcon icon={faInstagram} />
               </a>
@@ -74,10 +78,12 @@ const Footer: React.FC = () => {
 
       {/* Footer Bottom */}
       <div className="footer-bottom">
-        <p>&copy; {new Date().getFullYear()} VarshaBandhan. All rights reserved.</p>
+        <p>
+          &copy; {year} {t("footer.brandName")}. {t("footer.rights")}
+        </p>
       </div>
     </footer>
-  );
-};
+  )
+}
 
-export default Footer;
+export default Footer
